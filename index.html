@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gym Rotation</title>
+  <meta name="description" content="Rotate through the muscles you train.">
+  <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f5f6" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Rotation">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Rotation</h1>
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="Menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <div id="updateBanner" class="banner" hidden>
+      <span>A new version is ready.</span>
+      <button id="updateBtn" class="btn btn-accent btn-small" type="button">Update</button>
+    </div>
+
+    <div id="installBanner" class="banner" hidden>
+      <span id="installText"></span>
+      <button id="installBtn" class="btn btn-accent btn-small" type="button" hidden>Install</button>
+      <button id="installDismiss" class="icon-btn small" type="button" aria-label="Dismiss">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <section aria-labelledby="queueTitle">
+      <div class="section-head">
+        <h2 id="queueTitle">Queue</h2>
+        <span id="queueCount" class="count"></span>
+      </div>
+      <ol id="queueList" class="list"></ol>
+      <p id="emptyQueue" class="empty" hidden></p>
+    </section>
+
+    <details id="vaultSection" class="vault" hidden>
+      <summary>
+        <span class="section-head">
+          <span class="h2">Vault</span>
+          <span id="vaultCount" class="count"></span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </span>
+      </summary>
+      <p class="hint">Vaulted muscles are kept out of the queue.</p>
+      <ul id="vaultList" class="list"></ul>
+    </details>
+  </main>
+
+  <button id="addBtn" class="fab" type="button" aria-label="Add muscle">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button">Undo</button>
+  </div>
+
+  <!-- Add / rename -->
+  <dialog id="nameDialog" class="sheet sheet-top">
+    <form id="nameForm" method="dialog" novalidate>
+      <h3 id="nameTitle">Add muscle</h3>
+      <div class="field">
+        <input id="nameInput" name="name" type="text" maxlength="40" autocomplete="off"
+               autocapitalize="words" enterkeyhint="done" placeholder="e.g. Chest" aria-labelledby="nameTitle">
+        <button class="btn btn-accent" type="submit" id="nameSubmit">Add</button>
+      </div>
+      <p id="nameError" class="error" role="alert"></p>
+      <div id="suggestBox">
+        <p class="hint">Quick add</p>
+        <div id="suggestions" class="chips"></div>
+      </div>
+      <button class="btn btn-ghost btn-block" type="button" data-close>Close</button>
+    </form>
+  </dialog>
+
+  <!-- Actions for one item -->
+  <dialog id="itemSheet" class="sheet">
+    <div class="sheet-head">
+      <h3 id="itemTitle"></h3>
+      <p id="itemMeta" class="hint"></p>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-accent btn-block" type="button" data-act="done">Done – send to back</button>
+      <button class="btn btn-block" type="button" data-act="unvault">Unvault – add to queue</button>
+      <button class="btn btn-block" type="button" data-act="vault">Vault – take out of queue</button>
+      <button class="btn btn-block" type="button" data-act="rename">Rename</button>
+      <button class="btn btn-block btn-danger" type="button" data-act="delete">Delete</button>
+      <button class="btn btn-ghost btn-block" type="button" data-close>Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- App menu -->
+  <dialog id="menuSheet" class="sheet">
+    <div class="sheet-head">
+      <h3>Gym Rotation</h3>
+      <p class="hint">Your data is stored only on this phone. Back it up now and then.</p>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-block" type="button" id="exportBtn">Back up data</button>
+      <button class="btn btn-block" type="button" id="importBtn">Restore from backup</button>
+      <button class="btn btn-block" type="button" id="checkUpdateBtn">Check for updates</button>
+      <p id="menuStatus" class="hint center" role="status"></p>
+      <button class="btn btn-ghost btn-block" type="button" data-close>Close</button>
+    </div>
+    <p class="version center">Version <span id="versionText"></span></p>
+    <input id="importInput" type="file" accept="application/json,.json" hidden>
+  </dialog>
+</body>
+</html>

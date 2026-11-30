@@ -1,0 +1,68 @@
+# Gym Rotation
+
+A phone app that cycles through the muscles you train. It is a web app you
+install to your home screen (a PWA). It works offline and keeps its data on
+the phone.
+
+## Using it
+
+- **+** adds a muscle. New muscles go to the back of the queue.
+- **✓** on any row marks that muscle done and moves it to the back. You can
+  work off any row, not only the one marked *Up next*.
+- **Tap a row** to mark it done, vault it, rename it or delete it.
+- **Vault** takes a muscle out of the queue without deleting it. **Unvault**
+  puts it back, at the back of the queue.
+- Every change shows **Undo** for a few seconds.
+- **⋯ menu**: back up your data, restore a backup, check for updates.
+
+## Install on your phone
+
+Open the app's web address on the phone, then:
+
+- **iPhone (Safari):** Share → *Add to Home Screen*.
+- **Android (Chrome):** tap *Install* in the app's banner, or ⋮ → *Install app*.
+
+Open it from the home-screen icon from then on. On iPhone, Safari can clear
+data for sites that are not on the home screen, so install it rather than using
+it in a browser tab.
+
+## Your data
+
+Everything is stored in the browser storage on the phone (`localStorage`).
+Nothing is sent anywhere. Updates do not touch it, but deleting the app or
+clearing the browser's site data does. Use **⋯ → Back up data** now and then,
+and **Restore from backup** to bring it back (also works to move to a new phone).
+
+## Releasing an update
+
+1. Change the code.
+2. `npm test`
+3. `npm run bump` (or `npm run bump minor`, or `npm run bump 2.0.0`). This
+   changes the version in `js/version.js` and `sw.js`. Without it, installed
+   phones keep the old version.
+4. Commit and push. GitHub Pages publishes it within a minute or two.
+
+Next time the app comes to the front on the phone, it shows
+**"A new version is ready"**. Tap **Update**. You can also use
+**⋯ → Check for updates**.
+
+If you add a new file under `css/`, `js/` or `icons/`, add it to `ASSETS` in
+`sw.js` too (`npm test` will tell you if you forget).
+
+## Local development
+
+```
+npm start     # http://localhost:8080
+npm test
+```
+
+No dependencies and no build step: plain HTML, CSS and JavaScript modules.
+
+| File | What it does |
+| --- | --- |
+| `js/store.js` | Queue logic (pure functions, unit tested) |
+| `js/app.js` | Screen, storage, backups, update prompt |
+| `sw.js` | Offline cache and updates |
+| `manifest.webmanifest` | Name, icon and colours for the installed app |
+| `scripts/bump.mjs` | Version bump for releases |
+| `scripts/serve.mjs` | Local web server |

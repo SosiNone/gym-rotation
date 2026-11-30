@@ -1,0 +1,15 @@
+{
+  "name": "gym-rotation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Phone web app that rotates through the muscles you train.",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "bump": "node scripts/bump.mjs"
+  },
+  "engines": {
+    "node": ">=20.11"
+  }
+}
