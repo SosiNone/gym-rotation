@@ -1,0 +1,13 @@
+# https://taskfile.dev
+version: '3'
+
+tasks:
+  run:
+    desc: Serve the app at http://localhost:8080 (set PORT to change it)
+    cmds:
+      - node scripts/serve.mjs
+
+  test:
+    desc: Run the unit tests
+    cmds:
+      - npm test

@@ -55,9 +55,11 @@ If you add a new file under `css/`, `js/` or `icons/`, add it to `ASSETS` in
 ## Local development
 
 ```
-npm start     # http://localhost:8080
-npm test
+task run      # http://localhost:8080 (or: npm start)
+task test     # or: npm test
 ```
+
+`task` is [Task](https://taskfile.dev); the tasks are in `Taskfile.yml`.
 
 No dependencies and no build step: plain HTML, CSS and JavaScript modules.
 
