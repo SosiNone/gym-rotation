@@ -105,8 +105,8 @@ test('formatAgo uses calendar days', () => {
   assert.equal(S.formatAgo(new Date(2026, 10, 30, 0, 5).getTime(), now), 'Today');
   assert.equal(S.formatAgo(new Date(2026, 10, 29, 23, 55).getTime(), now), 'Yesterday');
   assert.equal(S.formatAgo(new Date(2026, 10, 27, 12).getTime(), now), '3 days ago');
-  assert.equal(S.formatAgo(new Date(2026, 10, 9).getTime(), now), '3 weeks ago');
-  assert.equal(S.formatAgo(new Date(2026, 8, 30).getTime(), now), '2 months ago');
+  assert.equal(S.formatAgo(new Date(2026, 10, 9).getTime(), now), '21 days ago');
+  assert.equal(S.formatAgo(new Date(2026, 8, 30).getTime(), now), '61 days ago');
 });
 
 test('backup round-trips through normalizeState', () => {

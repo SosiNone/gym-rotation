@@ -127,10 +127,7 @@ export function formatAgo(ts, now = Date.now()) {
   const d = daysBetween(ts, now);
   if (d <= 0) return 'Today';
   if (d === 1) return 'Yesterday';
-  if (d < 14) return `${d} days ago`;
-  if (d < 60) return `${Math.floor(d / 7)} weeks ago`;
-  const months = Math.floor(d / 30);
-  return months === 1 ? '1 month ago' : `${months} months ago`;
+  return `${d} days ago`;
 }
 
 /** Backup file contents. */
