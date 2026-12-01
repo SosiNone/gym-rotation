@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const els = Object.fromEntries(
   [
     'queueList', 'queueCount', 'emptyQueue', 'vaultSection', 'vaultList', 'vaultCount',
-    'addBtn', 'menuBtn', 'toast', 'toastText', 'toastUndo',
+    'addBtn', 'menuBtn', 'toast', 'toastText', 'toastUndo', 'fx',
     'nameDialog', 'nameForm', 'nameTitle', 'nameInput', 'nameSubmit', 'nameError', 'suggestBox', 'suggestions',
     'itemSheet', 'itemTitle', 'itemMeta',
     'menuSheet', 'exportBtn', 'importBtn', 'importInput', 'checkUpdateBtn', 'menuStatus', 'versionText',
@@ -59,12 +59,12 @@ let state = loadState();
 const ui = loadUi();
 
 /** Replace the state, save it, redraw, and offer an undo when there is a message. */
-function commit(next, { message, flashId } = {}) {
+function commit(next, { message, flashId, enterId } = {}) {
   if (next === state) return;
   const prev = state;
   state = next;
   saveState();
-  render({ flashId });
+  render({ flashId, enterId });
   askPersistentStorage();
   if (message) {
     showToast(message, () => {
@@ -131,7 +131,13 @@ function vaultRow(item, now) {
   );
 }
 
-function render({ flashId } = {}) {
+/**
+ * Redraw everything. flashId: highlight that queue row. enterId: that row pops
+ * in at its new place instead of sliding there.
+ */
+function render({ flashId, enterId } = {}) {
+  clearHold(); // its row is about to be replaced
+
   // Remember where rows were, so moves can be animated (FLIP).
   const before = new Map();
   for (const li of els.queueList.children) before.set(li.dataset.id, li.getBoundingClientRect().top);
@@ -155,6 +161,17 @@ function render({ flashId } = {}) {
 
   if (!reduceMotion.matches) {
     for (const li of els.queueList.children) {
+      if (li.dataset.id === enterId) {
+        li.animate(
+          [
+            { opacity: 0, transform: 'scale(0.7)' },
+            { opacity: 1, transform: 'scale(1.03)', offset: 0.6 },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 420, delay: 140, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' },
+        );
+        continue;
+      }
       const top = before.get(li.dataset.id);
       if (top == null) continue;
       const dy = top - li.getBoundingClientRect().top;
@@ -176,10 +193,12 @@ function nameOf(id) {
   return S.getItem(state, id)?.name ?? '';
 }
 
-function doDone(id) {
+/** at: where the pop starts, in viewport pixels (default: the row's centre). */
+function doDone(id, at) {
   const name = nameOf(id);
-  commit(S.completeItem(state, id), { message: `${name} done`, flashId: id });
-  navigator.vibrate?.(15);
+  burst(queueRowEl(id), at);
+  commit(S.completeItem(state, id), { message: `${name} done`, flashId: id, enterId: id });
+  navigator.vibrate?.(30);
 }
 
 function doVault(id) {
@@ -201,8 +220,10 @@ els.queueList.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
   const id = btn.closest('[data-id]').dataset.id;
-  if (btn.dataset.action === 'done') doDone(id);
-  else openItemSheet(id);
+  if (btn.dataset.action !== 'done') return openItemSheet(id);
+  // Keyboard and screen readers can't hold, so a click from them (detail 0) completes at once.
+  if (e.detail === 0) doDone(id);
+  else holdHint(btn);
 });
 
 els.vaultList.addEventListener('click', (e) => {
@@ -218,6 +239,241 @@ els.vaultSection.addEventListener('toggle', () => {
   ui.vaultOpen = els.vaultSection.open;
   saveUi();
 });
+
+// ---------------------------------------------------------------- hold to complete
+//
+// Press and hold a queue row (or its ✓) to mark it done: the row fills from
+// the finger, swells, trembles, then pops. A quick tap still opens the sheet.
+
+const HOLD_MS = 600; // time to fill the row
+const ARM = 0.15; // nothing shows for this share of HOLD_MS, so taps and scrolls stay quiet
+const TAP_MAX = 0.3; // let go before this and it was a tap; after it, the click is swallowed
+const MOVE_SLOP = 10; // px the finger may drift before the hold is dropped
+const TICKS = [0.33, 0.66]; // haptic ticks on the way up (Android)
+
+let hold = null;
+let swallowClick = false; // the click after a hold must not open the sheet (or hit what slid under the finger)
+
+const easeOut = (x) => 1 - (1 - x) ** 3;
+
+function queueRowEl(id) {
+  return els.queueList.querySelector(`[data-id="${CSS.escape(id)}"]`);
+}
+
+function startHold(li, e) {
+  const r = li.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  const y = e.clientY - r.top;
+  const radius = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+  const fill = h('span', { class: 'hold-fill' });
+  Object.assign(fill.style, {
+    left: `${x}px`,
+    top: `${y}px`,
+    width: `${2 * radius}px`,
+    height: `${2 * radius}px`,
+    transform: 'scale(0)',
+  });
+  li.prepend(fill);
+  hold = {
+    li, fill, id: li.dataset.id, pointerId: e.pointerId,
+    x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY,
+    t: -ARM, dir: 1, tick: 0, last: performance.now(), raf: 0,
+  };
+  hold.raf = requestAnimationFrame(stepHold);
+}
+
+function stepHold(now) {
+  const dt = Math.min(now - hold.last, 64);
+  hold.last = now;
+  hold.t += (hold.dir > 0 ? dt : -3 * dt) / HOLD_MS; // drains three times faster than it fills
+  if (hold.t >= 1) return popHold();
+  if (hold.dir < 0 && hold.t <= 0) return clearHold();
+  paintHold(now);
+  hold.raf = requestAnimationFrame(stepHold);
+}
+
+function paintHold(now) {
+  const { li, fill } = hold;
+  const t = Math.max(hold.t, 0);
+  li.classList.toggle('holding', hold.t > 0);
+  li.style.setProperty('--t', t.toFixed(3));
+  fill.style.transform = `scale(${easeOut(Math.min(t / 0.85, 1)).toFixed(4)})`;
+  while (hold.dir > 0 && hold.tick < TICKS.length && t >= TICKS[hold.tick]) {
+    hold.tick++;
+    navigator.vibrate?.(8);
+  }
+  if (reduceMotion.matches) return;
+  // Press in a little, then swell and tremble harder and harder until it pops.
+  const press = 0.015 * Math.min(t * 5, 1);
+  const scale = 1 - press + 0.05 * t ** 3;
+  const k = Math.max(0, (t - 0.55) / 0.45) ** 2;
+  const dx = Math.sin(now * 0.11) * 1.8 * k;
+  const rot = Math.sin(now * 0.083) * 0.35 * k;
+  li.style.transform = `translateX(${dx.toFixed(2)}px) rotate(${rot.toFixed(3)}deg) scale(${scale.toFixed(4)})`;
+}
+
+/** Finger lifted or wandered off: drain the fill. */
+function releaseHold() {
+  if (!hold || hold.dir < 0) return;
+  if (hold.t > TAP_MAX) swallowClick = true;
+  hold.dir = -1;
+  if (hold.t <= 0) clearHold();
+}
+
+function clearHold() {
+  if (!hold) return;
+  cancelAnimationFrame(hold.raf);
+  const { li, fill } = hold;
+  hold = null;
+  fill.remove();
+  li.classList.remove('holding');
+  li.style.removeProperty('--t');
+  li.style.transform = '';
+}
+
+function popHold() {
+  const { id, x, y } = hold;
+  clearHold();
+  swallowClick = true; // the finger is still down
+  doDone(id, { x, y });
+}
+
+els.queueList.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || e.button !== 0) return;
+  const li = e.target.closest('.row');
+  if (!li || !e.target.closest('[data-action]')) return;
+  if (hold) {
+    if (hold.li === li && hold.dir < 0) {
+      // Pressed again while it drains: carry on from where it is.
+      Object.assign(hold, { dir: 1, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+      return;
+    }
+    clearHold();
+  }
+  startHold(li, e);
+});
+
+// Long-press menus (Android) and callouts would fight the hold.
+els.queueList.addEventListener('contextmenu', (e) => e.preventDefault());
+
+window.addEventListener('pointerdown', () => { swallowClick = false; }, true);
+
+window.addEventListener('pointermove', (e) => {
+  if (!hold || hold.dir < 0 || e.pointerId !== hold.pointerId) return;
+  hold.x = e.clientX;
+  hold.y = e.clientY;
+  if (Math.hypot(hold.x - hold.x0, hold.y - hold.y0) > MOVE_SLOP) releaseHold();
+});
+
+for (const type of ['pointerup', 'pointercancel']) {
+  window.addEventListener(type, (e) => {
+    if (hold && e.pointerId === hold.pointerId) releaseHold();
+  });
+}
+
+window.addEventListener('blur', releaseHold);
+
+window.addEventListener('click', (e) => {
+  if (!swallowClick || e.detail === 0) return;
+  swallowClick = false;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
+// ---------------------------------------------------------------- pop burst
+
+const SPARK_COLORS = ['var(--accent)', 'var(--spark)', 'var(--accent-text)'];
+
+/** Run a throwaway animation in the effects layer, then remove the element. */
+function play(el, keyframes, options) {
+  els.fx.append(el);
+  const anim = el.animate(keyframes, { fill: 'forwards', ...options });
+  anim.onfinish = anim.oncancel = () => el.remove();
+  return anim;
+}
+
+function at(el, x, y) {
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  return el;
+}
+
+/** Burst a queue row: a bright copy of it blows up and fades, a ring and sparks fly out. */
+function burst(li, origin) {
+  if (!li || reduceMotion.matches) return;
+  const r = li.getBoundingClientRect();
+  if (!r.width) return;
+  const x = origin?.x ?? r.left + r.width / 2;
+  const y = origin?.y ?? r.top + r.height / 2;
+
+  const ghost = li.cloneNode(true);
+  ghost.classList.add('ghost');
+  ghost.removeAttribute('data-id');
+  ghost.inert = true;
+  Object.assign(ghost.style, {
+    left: `${r.left}px`,
+    top: `${r.top}px`,
+    width: `${r.width}px`,
+    height: `${r.height}px`,
+    transformOrigin: `${x - r.left}px ${y - r.top}px`,
+  });
+  play(ghost, [
+    { transform: 'scale(1.035)', opacity: 1 },
+    { transform: 'scale(1.06)', opacity: 1, offset: 0.25 },
+    { transform: 'scale(1.16)', opacity: 0 },
+  ], { duration: 280, easing: 'cubic-bezier(.2,.6,.3,1)' });
+
+  // Each piece bursts out fast, then drifts, drops a little and fades.
+  const OUT = 'cubic-bezier(.1,.75,.3,1)';
+  play(at(h('span', { class: 'shock' }), x, y), [
+    { transform: 'scale(0.1)', opacity: 1, easing: OUT },
+    { transform: 'scale(0.8)', opacity: 0.7, offset: 0.5, easing: 'ease-out' },
+    { transform: 'scale(1)', opacity: 0 },
+  ], { duration: 600 });
+
+  const n = 24;
+  for (let i = 0; i < n; i++) {
+    const angle = (i / n) * 2 * Math.PI + (Math.random() - 0.5) * 0.5;
+    const dist = 55 + Math.random() * 90;
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist;
+    const deg = (angle * 180) / Math.PI;
+    const spin = (Math.random() - 0.5) * 300;
+    const bar = i % 3 === 0;
+    const spark = at(h('span', { class: bar ? 'spark bar' : 'spark' }), x, y);
+    spark.style.background = SPARK_COLORS[i % SPARK_COLORS.length];
+    if (!bar) spark.style.width = spark.style.height = `${(5 + Math.random() * 5).toFixed(1)}px`;
+    play(spark, [
+      { transform: `rotate(${deg}deg) scale(1)`, opacity: 1, easing: OUT },
+      { transform: `translate(${dx * 0.85}px, ${dy * 0.85}px) rotate(${deg + spin * 0.7}deg) scale(1)`, opacity: 1, offset: 0.45, easing: 'ease-in' },
+      { transform: `translate(${dx}px, ${dy + 22}px) rotate(${deg + spin}deg) scale(0.2)`, opacity: 0 },
+    ], { duration: 550 + Math.random() * 300 });
+  }
+}
+
+let hintTip = null;
+
+/** A quick tap on ✓: show that it needs a hold. */
+function holdHint(btn) {
+  hintTip?.remove();
+  const r = btn.getBoundingClientRect();
+  const tip = h('span', { class: 'tip' }, 'Hold to complete');
+  tip.style.right = `${document.documentElement.clientWidth - r.right}px`;
+  tip.style.top = `${r.top - 8}px`;
+  hintTip = tip;
+  play(tip, [
+    { opacity: 0, transform: 'translateY(4px) scale(0.96)' },
+    { opacity: 1, transform: 'none', offset: 0.1 },
+    { opacity: 1, transform: 'none', offset: 0.8 },
+    { opacity: 0, transform: 'none' },
+  ], { duration: 1800, easing: 'ease-out' });
+  if (!reduceMotion.matches) {
+    btn.animate(
+      [{ transform: 'none' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(10deg)' }, { transform: 'rotate(-5deg)' }, { transform: 'none' }],
+      { duration: 380, easing: 'ease-out' },
+    );
+  }
+}
 
 // ---------------------------------------------------------------- dialogs
 

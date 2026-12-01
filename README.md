@@ -7,8 +7,9 @@ the phone.
 ## Using it
 
 - **+** adds a muscle. New muscles go to the back of the queue.
-- **✓** on any row marks that muscle done and moves it to the back. You can
-  work off any row, not only the one marked *Up next*.
+- **Hold a row** (or its **✓**) until it pops to mark that muscle done and
+  move it to the back. Let go early to cancel. You can work off any row, not
+  only the one marked *Up next*.
 - **Tap a row** to mark it done, vault it, rename it or delete it.
 - **Vault** takes a muscle out of the queue without deleting it. **Unvault**
   puts it back, at the back of the queue.
