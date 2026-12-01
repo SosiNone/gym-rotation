@@ -169,6 +169,10 @@ main {
 }
 .meta { font-size: 13px; color: var(--muted); }
 
+/* ⋯ on each row: opens edit / delete */
+.more-btn { flex: none; width: 40px; margin-right: 2px; border-radius: 12px; }
+.more-btn svg { width: 20px; height: 20px; }
+
 .done-btn {
   flex: none;
   display: grid;
