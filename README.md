@@ -6,11 +6,13 @@ the phone.
 
 ## Using it
 
-- **+** adds a muscle. New muscles go to the back of the queue.
-- **Hold a row** (or its **✓**) until it pops to mark that muscle done and
-  move it to the back. Let go early to cancel. You can work off any row, not
+- The queue is a tower. The muscle *Up next* stands on the floor at the
+  bottom; the back of the queue is at the top.
+- **+** adds a muscle. New muscles go on top of the tower (the back of the queue).
+- **Hold a block** (or its **✓**) until it pops to mark that muscle done and
+  move it to the top. Let go early to cancel. You can work off any block, not
   only the one marked *Up next*.
-- **⋯** on a row (or a tap on the row itself) opens its options: mark it
+- **⋯** on a block (or a tap on the block itself) opens its options: mark it
   done, vault it, rename it or delete it.
 - **Vault** takes a muscle out of the queue without deleting it. **Unvault**
   puts it back, at the back of the queue.
@@ -54,9 +56,11 @@ If you add a new file under `css/`, `js/` or `icons/`, add it to `ASSETS` in
 ## Local development
 
 ```
-npm start     # http://localhost:8080
-npm test
+task run      # http://localhost:8080 (or: npm start)
+task test     # or: npm test
 ```
+
+`task` is [Task](https://taskfile.dev); the tasks are in `Taskfile.yml`.
 
 No dependencies and no build step: plain HTML, CSS and JavaScript modules.
 

@@ -7,7 +7,7 @@ const UI_KEY = 'gym-rotation/ui';
 const $ = (id) => document.getElementById(id);
 const els = Object.fromEntries(
   [
-    'queueList', 'queueCount', 'emptyQueue', 'vaultSection', 'vaultList', 'vaultCount',
+    'queueList', 'queueCount', 'emptyQueue', 'floor', 'vaultSection', 'vaultList', 'vaultCount',
     'addBtn', 'menuBtn', 'toast', 'toastText', 'toastUndo', 'fx',
     'nameDialog', 'nameForm', 'nameTitle', 'nameInput', 'nameSubmit', 'nameError', 'suggestBox', 'suggestions',
     'itemSheet', 'itemTitle', 'itemMeta',
@@ -143,16 +143,19 @@ function vaultRow(item, now) {
   );
 }
 
+let firstRender = true;
+
 /**
- * Redraw everything. flashId: highlight that queue row. enterId: that row pops
- * in at its new place instead of sliding there.
+ * Redraw everything. flashId: highlight that queue block. enterId: that block
+ * just popped, so it drops onto the top of the tower instead of sliding there.
  */
 function render({ flashId, enterId } = {}) {
-  clearHold(); // its row is about to be replaced
+  clearHold(); // its block is about to be replaced
 
-  // Remember where rows were, so moves can be animated (FLIP).
+  // Remember where rows and the floor were, so moves can be animated (FLIP).
   const before = new Map();
   for (const li of els.queueList.children) before.set(li.dataset.id, li.getBoundingClientRect().top);
+  const floorTop = els.floor.getBoundingClientRect().top;
 
   const now = Date.now();
   const queue = S.queueOf(state);
@@ -171,32 +174,74 @@ function render({ flashId, enterId } = {}) {
   els.vaultList.replaceChildren(...vault.map((item) => vaultRow(item, now)));
   els.vaultCount.textContent = String(vault.length);
 
-  if (!reduceMotion.matches) {
-    for (const li of els.queueList.children) {
-      if (li.dataset.id === enterId) {
-        li.animate(
-          [
-            { opacity: 0, transform: 'scale(0.7)' },
-            { opacity: 1, transform: 'scale(1.03)', offset: 0.6 },
-            { opacity: 1, transform: 'none' },
-          ],
-          { duration: 420, delay: 140, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' },
-        );
-        continue;
+  // The tower grows and shrinks upwards: keep the floor where it was on screen.
+  const floorShift = els.floor.getBoundingClientRect().top - floorTop;
+  if (!firstRender && Math.abs(floorShift) >= 1) window.scrollBy(0, floorShift);
+
+  if (!reduceMotion.matches) animateTower(before, firstRender, enterId);
+  firstRender = false;
+  if (flashId) {
+    els.queueList.querySelector(`[data-id="${CSS.escape(flashId)}"]`)?.classList.add('flash');
+  }
+}
+
+/**
+ * Blocks that lost the block under them fall and land; a block that moved up
+ * slides there; a block that just popped (enterId) drops back onto the top.
+ */
+function animateTower(before, isFirst, enterId) {
+  for (const li of els.queueList.children) {
+    const top = before.get(li.dataset.id);
+    if (li.dataset.id === enterId) {
+      // Waits for the burst to clear, then falls onto the tower and settles.
+      li.animate(
+        [
+          { transform: 'translateY(-48px)', opacity: 0, easing: 'cubic-bezier(.55,0,1,.45)' },
+          { transform: 'none', opacity: 1, offset: 0.7, easing: 'ease-out' },
+          { transform: 'translateY(-3px)', offset: 0.85, easing: 'ease-in' },
+          { transform: 'none' },
+        ],
+        { duration: 420, delay: 160, fill: 'backwards' },
+      );
+      continue;
+    }
+    if (top == null) {
+      // A new block drops onto the top of the tower (not on the first draw of the app).
+      if (!isFirst) {
+        li.animate([{ transform: 'translateY(-40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
+          duration: 300,
+          easing: 'cubic-bezier(.55,0,1,.45)',
+        });
       }
-      const top = before.get(li.dataset.id);
-      if (top == null) continue;
-      const dy = top - li.getBoundingClientRect().top;
-      if (Math.abs(dy) < 1) continue;
+      continue;
+    }
+    const dy = top - li.getBoundingClientRect().top;
+    if (Math.abs(dy) < 1) continue;
+    if (dy < 0) {
+      // Falls down, then settles with a small bounce.
+      li.animate(
+        [
+          { transform: `translateY(${dy}px)`, easing: 'cubic-bezier(.5,0,.9,.55)' },
+          { transform: 'none', offset: 0.7, easing: 'ease-out' },
+          { transform: 'translateY(-3px)', offset: 0.85, easing: 'ease-in' },
+          { transform: 'none' },
+        ],
+        { duration: 440 },
+      );
+    } else {
       li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], {
-        duration: 380,
+        duration: 440,
         easing: 'cubic-bezier(.2,.8,.2,1)',
       });
     }
   }
-  if (flashId) {
-    els.queueList.querySelector(`[data-id="${CSS.escape(flashId)}"]`)?.classList.add('flash');
-  }
+}
+
+/** Start at the floor, where the muscle up next stands, clear of the + button. */
+function scrollToFloor() {
+  const clearance = innerHeight - els.addBtn.getBoundingClientRect().top + 12;
+  const below = els.floor.getBoundingClientRect().bottom - (innerHeight - clearance);
+  if (below > 0) window.scrollBy(0, below);
 }
 
 // ---------------------------------------------------------------- actions
@@ -422,15 +467,17 @@ function burst(li, origin) {
   const ghost = li.cloneNode(true);
   ghost.classList.add('ghost');
   ghost.removeAttribute('data-id');
-  ghost.inert = true;
-  Object.assign(ghost.style, {
+  ghost.style.height = `${r.height}px`;
+  // Wrapped in a copy of the list, so the copy is styled exactly like the block it replaces.
+  const wrap = h('div', { class: els.queueList.className }, ghost);
+  wrap.inert = true;
+  Object.assign(wrap.style, {
     left: `${r.left}px`,
     top: `${r.top}px`,
     width: `${r.width}px`,
-    height: `${r.height}px`,
     transformOrigin: `${x - r.left}px ${y - r.top}px`,
   });
-  play(ghost, [
+  play(wrap, [
     { transform: 'scale(1.035)', opacity: 1 },
     { transform: 'scale(1.06)', opacity: 1, offset: 0.25 },
     { transform: 'scale(1.16)', opacity: 0 },
@@ -801,6 +848,8 @@ window.addEventListener('storage', (e) => {
 });
 
 els.versionText.textContent = VERSION;
-render();
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 renderInstallBanner();
+render();
+scrollToFloor();
 setupServiceWorker();

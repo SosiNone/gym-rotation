@@ -39,13 +39,15 @@
       </button>
     </div>
 
-    <section aria-labelledby="queueTitle">
+    <!-- The queue is a tower: the muscle up next stands on the floor, the back of the queue is on top. -->
+    <section class="tower-section" aria-labelledby="queueTitle">
       <div class="section-head">
         <h2 id="queueTitle">Queue</h2>
         <span id="queueCount" class="count"></span>
       </div>
-      <ol id="queueList" class="list"></ol>
+      <ol id="queueList" class="list tower"></ol>
       <p id="emptyQueue" class="empty" hidden></p>
+      <div id="floor" class="floor" aria-hidden="true"></div>
     </section>
 
     <details id="vaultSection" class="vault" hidden>
