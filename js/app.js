@@ -77,7 +77,6 @@ function commit(next, { message, flashId, enterId } = {}) {
 
 // ---------------------------------------------------------------- rendering
 
-const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const ICON_MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 
 function h(tag, attrs = {}, ...children) {
@@ -121,11 +120,6 @@ function queueRow(item, index, now) {
       h('span', { class: 'row-text' }, h('span', { class: 'name' }, item.name), meta),
     ),
     moreButton(item),
-    h(
-      'button',
-      { class: 'done-btn', type: 'button', 'data-action': 'done', 'aria-label': `Mark ${item.name} done` },
-      icon(ICON_CHECK),
-    ),
   );
 }
 
@@ -273,14 +267,11 @@ function doDelete(id) {
   commit(S.deleteItem(state, id), { message: `${name} deleted` });
 }
 
+// A tap on a block or its ⋯ opens the options. Keyboard and screen-reader users,
+// who can't hold, mark a muscle done from there.
 els.queueList.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action]');
-  if (!btn) return;
-  const id = btn.closest('[data-id]').dataset.id;
-  if (btn.dataset.action !== 'done') return openItemSheet(id);
-  // Keyboard and screen readers can't hold, so a click from them (detail 0) completes at once.
-  if (e.detail === 0) doDone(id);
-  else holdHint(btn);
+  if (btn) openItemSheet(btn.closest('[data-id]').dataset.id);
 });
 
 els.vaultList.addEventListener('click', (e) => {
@@ -299,7 +290,7 @@ els.vaultSection.addEventListener('toggle', () => {
 
 // ---------------------------------------------------------------- hold to complete
 //
-// Press and hold a queue row (or its ✓) to mark it done: the row fills from
+// Press and hold a queue row to mark it done: the row fills from
 // the finger, swells, trembles, then pops. A quick tap still opens the sheet.
 
 const HOLD_MS = 600; // time to fill the row
@@ -353,7 +344,6 @@ function paintHold(now) {
   const { li, fill } = hold;
   const t = Math.max(hold.t, 0);
   li.classList.toggle('holding', hold.t > 0);
-  li.style.setProperty('--t', t.toFixed(3));
   fill.style.transform = `scale(${easeOut(Math.min(t / 0.85, 1)).toFixed(4)})`;
   while (hold.dir > 0 && hold.tick < TICKS.length && t >= TICKS[hold.tick]) {
     hold.tick++;
@@ -384,7 +374,6 @@ function clearHold() {
   hold = null;
   fill.remove();
   li.classList.remove('holding');
-  li.style.removeProperty('--t');
   li.style.transform = '';
 }
 
@@ -398,8 +387,8 @@ function popHold() {
 els.queueList.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary || e.button !== 0) return;
   const li = e.target.closest('.row');
-  // The row itself or its ✓; not ⋯, which only opens the options.
-  if (!li || !e.target.closest('.row-main, .done-btn')) return;
+  // The row itself; not ⋯, which only opens the options.
+  if (!li || !e.target.closest('.row-main')) return;
   if (hold) {
     if (hold.li === li && hold.dir < 0) {
       // Pressed again while it drains: carry on from where it is.
@@ -508,30 +497,6 @@ function burst(li, origin) {
       { transform: `translate(${dx * 0.85}px, ${dy * 0.85}px) rotate(${deg + spin * 0.7}deg) scale(1)`, opacity: 1, offset: 0.45, easing: 'ease-in' },
       { transform: `translate(${dx}px, ${dy + 22}px) rotate(${deg + spin}deg) scale(0.2)`, opacity: 0 },
     ], { duration: 550 + Math.random() * 300 });
-  }
-}
-
-let hintTip = null;
-
-/** A quick tap on ✓: show that it needs a hold. */
-function holdHint(btn) {
-  hintTip?.remove();
-  const r = btn.getBoundingClientRect();
-  const tip = h('span', { class: 'tip' }, 'Hold to complete');
-  tip.style.right = `${document.documentElement.clientWidth - r.right}px`;
-  tip.style.top = `${r.top - 8}px`;
-  hintTip = tip;
-  play(tip, [
-    { opacity: 0, transform: 'translateY(4px) scale(0.96)' },
-    { opacity: 1, transform: 'none', offset: 0.1 },
-    { opacity: 1, transform: 'none', offset: 0.8 },
-    { opacity: 0, transform: 'none' },
-  ], { duration: 1800, easing: 'ease-out' });
-  if (!reduceMotion.matches) {
-    btn.animate(
-      [{ transform: 'none' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(10deg)' }, { transform: 'rotate(-5deg)' }, { transform: 'none' }],
-      { duration: 380, easing: 'ease-out' },
-    );
   }
 }
 
