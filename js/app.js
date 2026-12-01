@@ -78,6 +78,7 @@ function commit(next, { message, flashId, enterId } = {}) {
 // ---------------------------------------------------------------- rendering
 
 const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const ICON_MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -90,6 +91,15 @@ function icon(markup) {
   const t = document.createElement('template');
   t.innerHTML = markup;
   return t.content.firstElementChild;
+}
+
+/** The ⋯ button: opens the same sheet as tapping the row, but can be seen. */
+function moreButton(item) {
+  return h(
+    'button',
+    { class: 'icon-btn more-btn', type: 'button', 'data-action': 'open', 'aria-label': `Edit or delete ${item.name}` },
+    icon(ICON_MORE),
+  );
 }
 
 function doneText(item, now) {
@@ -110,6 +120,7 @@ function queueRow(item, index, now) {
       h('span', { class: 'pos' }, String(index + 1)),
       h('span', { class: 'row-text' }, h('span', { class: 'name' }, item.name), meta),
     ),
+    moreButton(item),
     h(
       'button',
       { class: 'done-btn', type: 'button', 'data-action': 'done', 'aria-label': `Mark ${item.name} done` },
@@ -127,6 +138,7 @@ function vaultRow(item, now) {
       { class: 'row-main', type: 'button', 'data-action': 'open' },
       h('span', { class: 'row-text' }, h('span', { class: 'name' }, item.name), h('span', { class: 'meta' }, doneText(item, now))),
     ),
+    moreButton(item),
     h('button', { class: 'pill-btn', type: 'button', 'data-action': 'unvault' }, 'Unvault'),
   );
 }
@@ -341,7 +353,8 @@ function popHold() {
 els.queueList.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary || e.button !== 0) return;
   const li = e.target.closest('.row');
-  if (!li || !e.target.closest('[data-action]')) return;
+  // The row itself or its ✓; not ⋯, which only opens the options.
+  if (!li || !e.target.closest('.row-main, .done-btn')) return;
   if (hold) {
     if (hold.li === li && hold.dir < 0) {
       // Pressed again while it drains: carry on from where it is.

@@ -169,6 +169,10 @@ main {
 }
 .meta { font-size: 13px; color: var(--muted); }
 
+/* ⋯ on each row: opens edit / delete */
+.more-btn { flex: none; width: 40px; margin-right: 2px; border-radius: 12px; }
+.more-btn svg { width: 20px; height: 20px; }
+
 .done-btn {
   flex: none;
   display: grid;
@@ -318,7 +322,7 @@ main {
   color: var(--accent-ink);
   box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.row.ghost :is(.pos, .meta, .meta b) { color: var(--accent-ink); }
+.row.ghost :is(.pos, .meta, .meta b, .more-btn) { color: var(--accent-ink); }
 .row.ghost .done-btn { border-color: var(--accent-ink); background: var(--accent-ink); color: var(--accent); }
 
 .shock {
