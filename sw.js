@@ -5,7 +5,7 @@
 // shows "A new version is ready". Your data lives in localStorage and is not
 // touched by updates.
 
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 const CACHE = `gym-rotation-${VERSION}`;
 
 const ASSETS = [
