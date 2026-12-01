@@ -89,9 +89,42 @@ test('rename keeps position and checks duplicates', () => {
   assert.equal(S.renameItem(s, idOf(s, 'Legs'), 'LEGS').state.items.at(-1).name, 'LEGS');
 });
 
+test('an item can be moved to any place in the queue', () => {
+  const s = setup('Chest', 'Back', 'Legs', 'Arms');
+  assert.deepEqual(names(S.queueOf(S.moveItem(s, idOf(s, 'Legs'), 0))), ['Legs', 'Chest', 'Back', 'Arms']);
+  assert.deepEqual(names(S.queueOf(S.moveItem(s, idOf(s, 'Chest'), 2))), ['Back', 'Legs', 'Chest', 'Arms']);
+  assert.deepEqual(names(S.queueOf(S.moveItem(s, idOf(s, 'Chest'), 3))), ['Back', 'Legs', 'Arms', 'Chest']);
+  assert.deepEqual(names(S.queueOf(S.moveItem(s, idOf(s, 'Arms'), 1))), ['Chest', 'Arms', 'Back', 'Legs']);
+});
+
+test('moving clamps to the queue and ignores no-ops and vaulted items', () => {
+  const s = setup('Chest', 'Back', 'Legs');
+  assert.deepEqual(names(S.queueOf(S.moveItem(s, idOf(s, 'Back'), 99))), ['Chest', 'Legs', 'Back']);
+  assert.deepEqual(names(S.queueOf(S.moveItem(s, idOf(s, 'Back'), -1))), ['Back', 'Chest', 'Legs']);
+  assert.equal(S.moveItem(s, idOf(s, 'Back'), 1), s);
+  assert.equal(S.moveItem(s, idOf(s, 'Legs'), 5), s); // already at the back
+  assert.equal(S.moveItem(s, idOf(s, 'Back'), NaN), s);
+  assert.equal(S.moveItem(s, 'nope', 0), s);
+  const vaulted = S.vaultItem(s, idOf(s, 'Back'));
+  assert.equal(S.moveItem(vaulted, idOf(s, 'Back'), 0), vaulted);
+});
+
+test('moving counts places in the queue only; vaulted items stay put', () => {
+  let s = setup('Chest', 'Back', 'Legs', 'Arms', 'Core');
+  s = S.vaultItem(s, idOf(s, 'Back'));
+  s = S.vaultItem(s, idOf(s, 'Arms'));
+  // queue: Chest, Legs, Core
+  const moved = S.moveItem(s, idOf(s, 'Core'), 1);
+  assert.deepEqual(names(S.queueOf(moved)), ['Chest', 'Core', 'Legs']);
+  assert.deepEqual(names(S.vaultOf(moved)), ['Arms', 'Back']);
+  assert.equal(moved.items.length, 5);
+  assert.deepEqual(names(S.queueOf(S.unvaultItem(moved, idOf(s, 'Back')))), ['Chest', 'Core', 'Legs', 'Back']);
+});
+
 test('operations do not mutate the previous state (needed for undo)', () => {
   const s = setup('Chest', 'Back');
   const snapshot = structuredClone(s);
+  S.moveItem(s, idOf(s, 'Back'), 0);
   S.completeItem(s, idOf(s, 'Chest'));
   S.vaultItem(s, idOf(s, 'Back'));
   S.deleteItem(s, idOf(s, 'Back'));

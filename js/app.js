@@ -78,6 +78,7 @@ function commit(next, { message, flashId, enterId } = {}) {
 // ---------------------------------------------------------------- rendering
 
 const ICON_MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+const ICON_GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
 
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -101,16 +102,31 @@ function moreButton(item) {
   );
 }
 
+/** The grip: drag it to move the block, or use the arrow keys on it. */
+function gripButton(item, index, count) {
+  return h(
+    'button',
+    {
+      class: 'icon-btn grip',
+      type: 'button',
+      'data-action': 'move',
+      'aria-label': `Move ${item.name} (${index + 1} of ${count})`,
+      'aria-keyshortcuts': 'ArrowUp ArrowDown',
+    },
+    icon(ICON_GRIP),
+  );
+}
+
 function doneText(item, now) {
   return item.lastDone == null ? 'Not done yet' : `Done ${S.formatAgo(item.lastDone, now).toLowerCase()}`;
 }
 
-function queueRow(item, index, now) {
+function queueRow(item, index, count, now) {
   const isNext = index === 0;
   const meta = isNext
     ? h('span', { class: 'meta' }, h('b', {}, 'Up next'), ` · ${doneText(item, now)}`)
     : h('span', { class: 'meta' }, doneText(item, now));
-  return h(
+  const li = h(
     'li',
     { class: isNext ? 'row is-next' : 'row', 'data-id': item.id },
     h(
@@ -121,6 +137,8 @@ function queueRow(item, index, now) {
     ),
     moreButton(item),
   );
+  if (count > 1) li.append(gripButton(item, index, count)); // nothing to rearrange with one block
+  return li;
 }
 
 function vaultRow(item, now) {
@@ -145,6 +163,7 @@ let firstRender = true;
  */
 function render({ flashId, enterId } = {}) {
   clearHold(); // its block is about to be replaced
+  stopDrag(); // same, but its blocks stay where they are so they can be animated from there
 
   // Remember where rows and the floor were, so moves can be animated (FLIP).
   const before = new Map();
@@ -155,7 +174,7 @@ function render({ flashId, enterId } = {}) {
   const queue = S.queueOf(state);
   const vault = S.vaultOf(state);
 
-  els.queueList.replaceChildren(...queue.map((item, i) => queueRow(item, i, now)));
+  els.queueList.replaceChildren(...queue.map((item, i) => queueRow(item, i, queue.length, now)));
   els.queueCount.textContent = queue.length ? String(queue.length) : '';
 
   els.emptyQueue.hidden = queue.length > 0;
@@ -270,7 +289,7 @@ function doDelete(id) {
 // A tap on a block or its ⋯ opens the options. Keyboard and screen-reader users,
 // who can't hold, mark a muscle done from there.
 els.queueList.addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-action]');
+  const btn = e.target.closest('[data-action="open"]');
   if (btn) openItemSheet(btn.closest('[data-id]').dataset.id);
 });
 
@@ -426,6 +445,144 @@ window.addEventListener('click', (e) => {
   e.preventDefault();
   e.stopPropagation();
 }, true);
+
+// ---------------------------------------------------------------- drag to rearrange
+//
+// The grip on a block picks it up: drag it up or down the tower and the blocks
+// it passes make room. Near the top or bottom of the screen the page scrolls.
+// Arrow keys on the grip move the block one place at a time.
+
+const EDGE = 64; // px from the top or bottom of the screen where a drag scrolls the page
+const topbar = document.querySelector('.topbar');
+
+let drag = null;
+
+const centre = (slot) => slot.top + slot.height / 2;
+
+function startDrag(li, grip, e) {
+  clearHold();
+  const rows = [...els.queueList.children];
+  drag = {
+    li, rows, id: li.dataset.id, index: rows.indexOf(li), pointerId: e.pointerId,
+    // Where each block stands, in page coordinates, so the page can scroll under the drag.
+    slots: rows.map((r) => {
+      const b = r.getBoundingClientRect();
+      return { top: b.top + scrollY, height: b.height };
+    }),
+    gap: parseFloat(getComputedStyle(els.queueList).rowGap) || 0,
+    y0: e.clientY + scrollY, y: e.clientY, raf: 0,
+  };
+  drag.target = drag.index;
+  try { grip.setPointerCapture(e.pointerId); } catch { /* fine without */ }
+  li.classList.add('dragging');
+  for (const row of rows) if (row !== li) row.style.transition = 'transform 0.2s cubic-bezier(.2,.8,.2,1)';
+  navigator.vibrate?.(10);
+  layoutDrag();
+  drag.raf = requestAnimationFrame(dragFrame);
+}
+
+/** Put the block under the finger and open a gap where it would land. */
+function layoutDrag() {
+  const { li, rows, slots, index } = drag;
+  const me = slots[index];
+  const bottom = slots[0]; // up next, on the floor
+  const top = slots[slots.length - 1];
+  // Not through the floor, not above the top of the tower; but far enough that
+  // its middle passes the end blocks' middles, or a tall block could not reach the end.
+  const minDy = Math.min(top.top - me.top, centre(top) - centre(me) - 1);
+  const maxDy = Math.max(bottom.top + bottom.height - me.top - me.height, centre(bottom) - centre(me) + 1);
+  const dy = Math.min(Math.max(drag.y + scrollY - drag.y0, minDy), maxDy);
+  li.style.transform = `translateY(${dy}px) scale(1.02)`;
+
+  // The tower is drawn bottom-up: a higher index is higher on screen.
+  const mid = centre(me) + dy;
+  let target = index;
+  while (target + 1 < slots.length && mid < centre(slots[target + 1])) target++;
+  while (target > 0 && mid > centre(slots[target - 1])) target--;
+
+  const shift = me.height + drag.gap;
+  rows.forEach((row, i) => {
+    if (row === li) return;
+    const s = i > index && i <= target ? shift : i < index && i >= target ? -shift : 0;
+    row.style.transform = s ? `translateY(${s}px)` : '';
+  });
+  if (target !== drag.target) {
+    drag.target = target;
+    navigator.vibrate?.(8);
+  }
+}
+
+/** Scroll the page while the finger is near the top or bottom of the screen. */
+function dragFrame() {
+  const top = topbar.getBoundingClientRect().bottom;
+  const list = els.queueList.getBoundingClientRect();
+  let v = 0;
+  if (drag.y < top + EDGE && list.top < top) v = -(top + EDGE - drag.y) / EDGE;
+  else if (drag.y > innerHeight - EDGE && list.bottom > innerHeight - EDGE) v = (drag.y - innerHeight + EDGE) / EDGE;
+  if (v) {
+    window.scrollBy(0, Math.max(-1, Math.min(1, v)) * 14);
+    layoutDrag();
+  }
+  drag.raf = requestAnimationFrame(dragFrame);
+}
+
+/** Forget the drag. The blocks stay where they are, so render() animates them from there. */
+function stopDrag() {
+  if (!drag) return;
+  cancelAnimationFrame(drag.raf);
+  drag = null;
+}
+
+function dropDrag() {
+  const { id, target } = drag;
+  stopDrag();
+  const next = S.moveItem(state, id, target);
+  if (next === state) render(); // back to where it was
+  else commit(next);
+}
+
+function cancelDrag() {
+  if (!drag) return;
+  stopDrag();
+  render();
+}
+
+els.queueList.addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest('.grip');
+  if (!grip || drag || !e.isPrimary || e.button !== 0) return;
+  startDrag(grip.closest('.row'), grip, e);
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  drag.y = e.clientY;
+  layoutDrag();
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (drag && e.pointerId === drag.pointerId) dropDrag();
+});
+
+window.addEventListener('pointercancel', (e) => {
+  if (drag && e.pointerId === drag.pointerId) cancelDrag();
+});
+
+window.addEventListener('blur', cancelDrag);
+
+window.addEventListener('keydown', (e) => {
+  if (drag && e.key === 'Escape') cancelDrag();
+});
+
+els.queueList.addEventListener('keydown', (e) => {
+  const grip = e.target.closest('.grip');
+  const step = { ArrowUp: 1, ArrowDown: -1 }[e.key]; // up the tower is towards the back of the queue
+  if (!grip || !step || drag) return;
+  e.preventDefault();
+  const id = grip.closest('[data-id]').dataset.id;
+  const index = S.queueOf(state).findIndex((i) => i.id === id);
+  commit(S.moveItem(state, id, index + step));
+  queueRowEl(id)?.querySelector('.grip')?.focus();
+});
 
 // ---------------------------------------------------------------- pop burst
 
