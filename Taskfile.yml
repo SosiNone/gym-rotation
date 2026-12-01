@@ -3,7 +3,9 @@ version: '3'
 
 tasks:
   run:
-    desc: Serve the app at http://localhost:8080 (set PORT to change it)
+    desc: Serve the app at http://localhost:8080, or the next free port (task run PORT=9000 picks one)
+    env:
+      PORT: '{{.PORT}}'
     cmds:
       - node scripts/serve.mjs
 

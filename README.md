@@ -60,6 +60,8 @@ task test     # or: npm test
 ```
 
 `task` is [Task](https://taskfile.dev); the tasks are in `Taskfile.yml`.
+If port 8080 is already in use, the server takes the next free port and prints
+the address. `task run PORT=9000` uses exactly that port.
 
 No dependencies and no build step: plain HTML, CSS and JavaScript modules.
 
