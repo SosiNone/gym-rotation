@@ -6,9 +6,11 @@ the phone.
 
 ## Using it
 
-- **+** adds a muscle. New muscles go to the back of the queue.
-- **✓** on any row marks that muscle done and moves it to the back. You can
-  work off any row, not only the one marked *Up next*.
+- The queue is a tower. The muscle *Up next* stands on the floor at the
+  bottom; the back of the queue is at the top.
+- **+** adds a muscle. New muscles go on top of the tower (the back of the queue).
+- **✓** on any block marks that muscle done and moves it to the top. You can
+  work off any block, not only the one marked *Up next*.
 - **Tap a row** to mark it done, vault it, rename it or delete it.
 - **Vault** takes a muscle out of the queue without deleting it. **Unvault**
   puts it back, at the back of the queue.

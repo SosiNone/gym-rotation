@@ -7,7 +7,7 @@ const UI_KEY = 'gym-rotation/ui';
 const $ = (id) => document.getElementById(id);
 const els = Object.fromEntries(
   [
-    'queueList', 'queueCount', 'emptyQueue', 'vaultSection', 'vaultList', 'vaultCount',
+    'queueList', 'queueCount', 'emptyQueue', 'floor', 'vaultSection', 'vaultList', 'vaultCount',
     'addBtn', 'menuBtn', 'toast', 'toastText', 'toastUndo',
     'nameDialog', 'nameForm', 'nameTitle', 'nameInput', 'nameSubmit', 'nameError', 'suggestBox', 'suggestions',
     'itemSheet', 'itemTitle', 'itemMeta',
@@ -131,10 +131,13 @@ function vaultRow(item, now) {
   );
 }
 
+let firstRender = true;
+
 function render({ flashId } = {}) {
-  // Remember where rows were, so moves can be animated (FLIP).
+  // Remember where rows and the floor were, so moves can be animated (FLIP).
   const before = new Map();
   for (const li of els.queueList.children) before.set(li.dataset.id, li.getBoundingClientRect().top);
+  const floorTop = els.floor.getBoundingClientRect().top;
 
   const now = Date.now();
   const queue = S.queueOf(state);
@@ -153,21 +156,58 @@ function render({ flashId } = {}) {
   els.vaultList.replaceChildren(...vault.map((item) => vaultRow(item, now)));
   els.vaultCount.textContent = String(vault.length);
 
-  if (!reduceMotion.matches) {
-    for (const li of els.queueList.children) {
-      const top = before.get(li.dataset.id);
-      if (top == null) continue;
-      const dy = top - li.getBoundingClientRect().top;
-      if (Math.abs(dy) < 1) continue;
+  // The tower grows and shrinks upwards: keep the floor where it was on screen.
+  const floorShift = els.floor.getBoundingClientRect().top - floorTop;
+  if (!firstRender && Math.abs(floorShift) >= 1) window.scrollBy(0, floorShift);
+
+  if (!reduceMotion.matches) animateTower(before, firstRender);
+  firstRender = false;
+  if (flashId) {
+    els.queueList.querySelector(`[data-id="${CSS.escape(flashId)}"]`)?.classList.add('flash');
+  }
+}
+
+/** Blocks that lost the block under them fall and land; a finished block is lifted to the top. */
+function animateTower(before, isFirst) {
+  for (const li of els.queueList.children) {
+    const top = before.get(li.dataset.id);
+    if (top == null) {
+      // A new block drops onto the top of the tower (not on the first draw of the app).
+      if (!isFirst) {
+        li.animate([{ transform: 'translateY(-40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
+          duration: 300,
+          easing: 'cubic-bezier(.55,0,1,.45)',
+        });
+      }
+      continue;
+    }
+    const dy = top - li.getBoundingClientRect().top;
+    if (Math.abs(dy) < 1) continue;
+    if (dy < 0) {
+      // Falls down, then settles with a small bounce.
+      li.animate(
+        [
+          { transform: `translateY(${dy}px)`, easing: 'cubic-bezier(.5,0,.9,.55)' },
+          { transform: 'none', offset: 0.7, easing: 'ease-out' },
+          { transform: 'translateY(-3px)', offset: 0.85, easing: 'ease-in' },
+          { transform: 'none' },
+        ],
+        { duration: 440 },
+      );
+    } else {
       li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], {
-        duration: 380,
+        duration: 440,
         easing: 'cubic-bezier(.2,.8,.2,1)',
       });
     }
   }
-  if (flashId) {
-    els.queueList.querySelector(`[data-id="${CSS.escape(flashId)}"]`)?.classList.add('flash');
-  }
+}
+
+/** Start at the floor, where the muscle up next stands, clear of the + button. */
+function scrollToFloor() {
+  const clearance = innerHeight - els.addBtn.getBoundingClientRect().top + 12;
+  const below = els.floor.getBoundingClientRect().bottom - (innerHeight - clearance);
+  if (below > 0) window.scrollBy(0, below);
 }
 
 // ---------------------------------------------------------------- actions
@@ -532,6 +572,8 @@ window.addEventListener('storage', (e) => {
 });
 
 els.versionText.textContent = VERSION;
-render();
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 renderInstallBanner();
+render();
+scrollToFloor();
 setupServiceWorker();
