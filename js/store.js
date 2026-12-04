@@ -88,22 +88,6 @@ export function unvaultItem(state, id) {
   return update(state, id, () => ({ vaulted: false }), { toBack: true });
 }
 
-/**
- * Move a queue item to another place in the queue. toIndex counts from the
- * front (0 = up next) and is clamped to the queue. Vaulted items stay put.
- */
-export function moveItem(state, id, toIndex) {
-  const queue = queueOf(state);
-  const from = queue.findIndex((i) => i.id === id);
-  if (from === -1) return state;
-  const to = Math.min(Math.max(Math.trunc(toIndex), 0), queue.length - 1);
-  if (!(to >= 0) || to === from) return state; // also catches NaN
-  const order = queue.filter((i) => i.id !== id);
-  order.splice(to, 0, queue[from]);
-  let n = 0;
-  return { ...state, items: state.items.map((i) => (i.vaulted ? i : order[n++])) };
-}
-
 export function deleteItem(state, id) {
   if (!getItem(state, id)) return state;
   return { ...state, items: state.items.filter((i) => i.id !== id) };

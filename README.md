@@ -14,11 +14,10 @@ the phone.
   marked *Up next*.
 - **Tap a block** to open its options: mark it done, vault it, rename it or
   delete it.
-- **Drag the grip** (the six dots at the right of a block) to move it up or
-  down the queue. With a keyboard, focus the grip and use the arrow keys.
 - **Vault** takes a muscle out of the queue without deleting it. **Unvault**
   puts it back, at the back of the queue.
-- Every change shows **Undo** for a few seconds.
+- **History** (the clock at the top) lists recent changes. Pick one to undo
+  it and everything after it.
 - **⋯ menu**: back up your data, restore a backup, check for updates.
 
 ## Install on your phone
