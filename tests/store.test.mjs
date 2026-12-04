@@ -142,6 +142,17 @@ test('formatAgo uses calendar days', () => {
   assert.equal(S.formatAgo(new Date(2026, 8, 30).getTime(), now), '61 days ago');
 });
 
+test('isDoneToday is true only on the same calendar day', () => {
+  const now = new Date(2026, 10, 30, 8, 0).getTime();
+  assert.equal(S.isDoneToday({ lastDone: null }, now), false);
+  assert.equal(S.isDoneToday({ lastDone: new Date(2026, 10, 30, 0, 5).getTime() }, now), true);
+  assert.equal(S.isDoneToday({ lastDone: new Date(2026, 10, 29, 23, 55).getTime() }, now), false);
+  let s = setup('Chest', 'Back');
+  s = S.completeItem(s, idOf(s, 'Chest'), now);
+  assert.equal(S.isDoneToday(S.getItem(s, idOf(s, 'Chest')), now), true);
+  assert.equal(S.isDoneToday(S.getItem(s, idOf(s, 'Back')), now), false);
+});
+
 test('backup round-trips through normalizeState', () => {
   let s = setup('Chest', 'Back');
   s = S.completeItem(S.vaultItem(s, idOf(s, 'Back')), idOf(s, 'Chest'), 9000);

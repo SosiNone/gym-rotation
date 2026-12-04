@@ -78,6 +78,7 @@ function commit(next, { message, flashId, enterId } = {}) {
 // ---------------------------------------------------------------- rendering
 
 const ICON_MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
 
 function h(tag, attrs = {}, ...children) {
@@ -121,14 +122,25 @@ function doneText(item, now) {
   return item.lastDone == null ? 'Not done yet' : `Done ${S.formatAgo(item.lastDone, now).toLowerCase()}`;
 }
 
+/** "Done today" gets a check in front of it, to go with the highlighted block. */
+function doneMeta(item, now) {
+  const text = doneText(item, now);
+  return S.isDoneToday(item, now) ? h('span', { class: 'done-mark' }, icon(ICON_CHECK), text) : text;
+}
+
+/** A muscle worked off today gets the done-today class, which highlights its block. */
+function rowClass(base, item, now) {
+  return S.isDoneToday(item, now) ? `${base} done-today` : base;
+}
+
 function queueRow(item, index, count, now) {
   const isNext = index === 0;
   const meta = isNext
-    ? h('span', { class: 'meta' }, h('b', {}, 'Up next'), ` · ${doneText(item, now)}`)
-    : h('span', { class: 'meta' }, doneText(item, now));
+    ? h('span', { class: 'meta' }, h('b', {}, 'Up next'), ' · ', doneMeta(item, now))
+    : h('span', { class: 'meta' }, doneMeta(item, now));
   const li = h(
     'li',
-    { class: isNext ? 'row is-next' : 'row', 'data-id': item.id },
+    { class: rowClass(isNext ? 'row is-next' : 'row', item, now), 'data-id': item.id },
     h(
       'button',
       { class: 'row-main', type: 'button', 'data-action': 'open' },
@@ -144,11 +156,11 @@ function queueRow(item, index, count, now) {
 function vaultRow(item, now) {
   return h(
     'li',
-    { class: 'row', 'data-id': item.id },
+    { class: rowClass('row', item, now), 'data-id': item.id },
     h(
       'button',
       { class: 'row-main', type: 'button', 'data-action': 'open' },
-      h('span', { class: 'row-text' }, h('span', { class: 'name' }, item.name), h('span', { class: 'meta' }, doneText(item, now))),
+      h('span', { class: 'row-text' }, h('span', { class: 'name' }, item.name), h('span', { class: 'meta' }, doneMeta(item, now))),
     ),
     moreButton(item),
     h('button', { class: 'pill-btn', type: 'button', 'data-action': 'unvault' }, 'Unvault'),

@@ -203,6 +203,23 @@ main {
 .row.is-next .pos { color: var(--accent-text); }
 .row.is-next .meta b { color: var(--accent-text); font-weight: 700; }
 
+/* worked off today: a tinted block, with a check by "Done today" */
+.row.done-today,
+.tower .row.done-today {
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--border));
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+.vault .row.done-today { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.done-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: bottom;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.done-mark svg { flex: none; width: 14px; height: 14px; }
+
 /* hold to complete: a circle fills the row from the finger */
 .hold-fill {
   position: absolute;
@@ -218,7 +235,6 @@ main {
 .row.flash { animation: flash 0.9s ease; }
 @keyframes flash {
   0% { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
-  100% { background: var(--surface); }
 }
 
 /* ---------- queue tower ---------- */

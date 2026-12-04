@@ -138,6 +138,11 @@ export function daysBetween(from, to) {
   return Math.round((b - a) / 86_400_000); // round absorbs DST shifts
 }
 
+/** Whether the item was worked off on the same calendar day as now. */
+export function isDoneToday(item, now = Date.now()) {
+  return item?.lastDone != null && daysBetween(item.lastDone, now) <= 0;
+}
+
 export function formatAgo(ts, now = Date.now()) {
   if (ts == null) return 'Not done yet';
   const d = daysBetween(ts, now);
