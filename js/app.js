@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const els = Object.fromEntries(
   [
     'queueList', 'queueCount', 'emptyQueue', 'floor', 'vaultSection', 'vaultList', 'vaultCount',
-    'addBtn', 'menuBtn', 'toast', 'toastText', 'toastUndo', 'fx',
+    'addBtn', 'menuBtn', 'toast', 'toastText', 'toastMore', 'toastUndo', 'fx',
     'nameDialog', 'nameForm', 'nameTitle', 'nameInput', 'nameSubmit', 'nameError', 'suggestBox', 'suggestions',
     'itemSheet', 'itemTitle', 'itemMeta',
     'menuSheet', 'exportBtn', 'importBtn', 'importInput', 'checkUpdateBtn', 'menuStatus', 'versionText',
@@ -58,6 +58,12 @@ function askPersistentStorage() {
 let state = loadState();
 const ui = loadUi();
 
+// Recent changes that can still be undone, newest last: { prev, message }. Each undoable
+// change or undo keeps the toast up a little longer; once it goes, so do they.
+const UNDO_LIMIT = 5;
+const UNDO_MS = 8000;
+let undoStack = [];
+
 /** Replace the state, save it, redraw, and offer an undo when there is a message. */
 function commit(next, { message, flashId, enterId } = {}) {
   if (next === state) return;
@@ -67,12 +73,20 @@ function commit(next, { message, flashId, enterId } = {}) {
   render({ flashId, enterId });
   askPersistentStorage();
   if (message) {
-    showToast(message, () => {
-      state = prev;
-      saveState();
-      render();
-    });
+    undoStack = [...undoStack, { prev, message }].slice(-UNDO_LIMIT);
+    showUndoToast();
   }
+}
+
+/** Put back the state from before the newest undoable change. */
+function undoLast() {
+  const entry = undoStack.pop();
+  if (!entry) return hideToast();
+  state = entry.prev;
+  saveState();
+  render();
+  if (undoStack.length) showUndoToast({ animate: false });
+  else hideToast();
 }
 
 // ---------------------------------------------------------------- rendering
@@ -783,31 +797,42 @@ els.addBtn.addEventListener('click', () => openNameDialog());
 // ---------------------------------------------------------------- toast
 
 let toastTimer = 0;
-let undoFn = null;
 
 function hideToast() {
   clearTimeout(toastTimer);
   els.toast.hidden = true;
-  undoFn = null;
+  undoStack = [];
 }
 
-function showToast(text, onUndo = null) {
+function openToast({ text, more = '', undo = false, ms, animate = true }) {
   els.toastText.textContent = text;
-  els.toastUndo.hidden = !onUndo;
-  undoFn = onUndo;
+  els.toastMore.textContent = more;
+  els.toastMore.hidden = !more;
+  els.toastUndo.hidden = !undo;
   els.toast.hidden = false;
-  els.toast.style.animation = 'none';
-  void els.toast.offsetHeight; // restart the slide-in animation
-  els.toast.style.animation = '';
+  if (animate) {
+    els.toast.style.animation = 'none';
+    void els.toast.offsetHeight; // restart the slide-in animation
+    els.toast.style.animation = '';
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, onUndo ? 6000 : 3500);
+  toastTimer = setTimeout(hideToast, ms);
 }
 
-els.toastUndo.addEventListener('click', () => {
-  const fn = undoFn;
-  hideToast();
-  fn?.();
-});
+/** A plain message. It takes the place of any undo on offer. */
+function showToast(text) {
+  undoStack = [];
+  openToast({ text, ms: 3500 });
+}
+
+/** Offer to undo the newest change, saying how many more wait behind it. */
+function showUndoToast({ animate = true } = {}) {
+  const { message } = undoStack.at(-1);
+  const more = undoStack.length - 1;
+  openToast({ text: message, more: more ? `+${more} more` : '', undo: true, ms: UNDO_MS, animate });
+}
+
+els.toastUndo.addEventListener('click', undoLast);
 
 // ---------------------------------------------------------------- menu: backup
 

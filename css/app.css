@@ -410,6 +410,7 @@ main {
   animation: toast-in 0.2s ease;
 }
 #toastText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#toastMore { flex: none; opacity: 0.65; font-size: 13px; white-space: nowrap; }
 #toastUndo {
   flex: none;
   padding: 10px 12px;
