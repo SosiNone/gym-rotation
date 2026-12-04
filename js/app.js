@@ -1,14 +1,17 @@
 import { VERSION } from './version.js';
 import * as S from './store.js';
+import * as H from './history.js';
 
 const STATE_KEY = 'gym-rotation/state';
 const UI_KEY = 'gym-rotation/ui';
+const HISTORY_KEY = 'gym-rotation/history';
 
 const $ = (id) => document.getElementById(id);
 const els = Object.fromEntries(
   [
     'queueList', 'queueCount', 'emptyQueue', 'floor', 'vaultSection', 'vaultList', 'vaultCount',
-    'addBtn', 'menuBtn', 'toast', 'toastText', 'toastMore', 'toastUndo', 'fx',
+    'addBtn', 'menuBtn', 'historyBtn', 'toast', 'toastText', 'fx',
+    'historySheet', 'historyList', 'historyEmpty', 'historyHint', 'historyGo',
     'nameDialog', 'nameForm', 'nameTitle', 'nameInput', 'nameSubmit', 'nameError', 'suggestBox', 'suggestions',
     'itemSheet', 'itemTitle', 'itemMeta',
     'menuSheet', 'exportBtn', 'importBtn', 'importInput', 'checkUpdateBtn', 'menuStatus', 'versionText',
@@ -40,6 +43,23 @@ function saveState() {
   }
 }
 
+function loadHistory() {
+  try { return H.normalizeHistory(JSON.parse(localStorage.getItem(HISTORY_KEY))); } catch { return []; }
+}
+
+/** Keep as much history as fits; it is a nicety, so running out of room only shortens it. */
+function saveHistory() {
+  while (true) {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(changes));
+      return;
+    } catch {
+      if (!changes.length) return;
+      changes = changes.slice(Math.ceil(changes.length / 2));
+    }
+  }
+}
+
 function loadUi() {
   try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; }
 }
@@ -56,37 +76,25 @@ function askPersistentStorage() {
 }
 
 let state = loadState();
+let changes = loadHistory();
 const ui = loadUi();
 
-// Recent changes that can still be undone, newest last: { prev, message }. Each undoable
-// change or undo keeps the toast up a little longer; once it goes, so do they.
-const UNDO_LIMIT = 5;
-const UNDO_MS = 8000;
-let undoStack = [];
-
-/** Replace the state, save it, redraw, and offer an undo when there is a message. */
-function commit(next, { message, flashId, enterId } = {}) {
+/**
+ * Replace the state, save it and redraw. The change goes into the history under its label,
+ * so it can be undone from there; toast: also say it in a short message.
+ */
+function commit(next, { label, toast = false, flashId, enterId } = {}) {
   if (next === state) return;
   const prev = state;
   state = next;
   saveState();
+  if (label) {
+    changes = H.record(changes, { label, prev });
+    saveHistory();
+  }
   render({ flashId, enterId });
   askPersistentStorage();
-  if (message) {
-    undoStack = [...undoStack, { prev, message }].slice(-UNDO_LIMIT);
-    showUndoToast();
-  }
-}
-
-/** Put back the state from before the newest undoable change. */
-function undoLast() {
-  const entry = undoStack.pop();
-  if (!entry) return hideToast();
-  state = entry.prev;
-  saveState();
-  render();
-  if (undoStack.length) showUndoToast({ animate: false });
-  else hideToast();
+  if (label && toast) showToast(label);
 }
 
 // ---------------------------------------------------------------- rendering
@@ -293,23 +301,23 @@ function nameOf(id) {
 function doDone(id, at) {
   const name = nameOf(id);
   burst(queueRowEl(id), at);
-  commit(S.completeItem(state, id), { message: `${name} done`, flashId: id, enterId: id });
+  commit(S.completeItem(state, id), { toast: true, label: `${name} done`, flashId: id, enterId: id });
   navigator.vibrate?.(30);
 }
 
 function doVault(id) {
   const name = nameOf(id);
-  commit(S.vaultItem(state, id), { message: `${name} vaulted` });
+  commit(S.vaultItem(state, id), { toast: true, label: `${name} vaulted` });
 }
 
 function doUnvault(id) {
   const name = nameOf(id);
-  commit(S.unvaultItem(state, id), { message: `${name} back in the queue`, flashId: id });
+  commit(S.unvaultItem(state, id), { toast: true, label: `${name} back in the queue`, flashId: id });
 }
 
 function doDelete(id) {
   const name = nameOf(id);
-  commit(S.deleteItem(state, id), { message: `${name} deleted` });
+  commit(S.deleteItem(state, id), { toast: true, label: `${name} deleted` });
 }
 
 // A tap on a block or its ⋯ opens the options. Keyboard and screen-reader users,
@@ -564,7 +572,7 @@ function dropDrag() {
   stopDrag();
   const next = S.moveItem(state, id, target);
   if (next === state) render(); // back to where it was
-  else commit(next);
+  else commit(next, { label: `Moved ${nameOf(id)}` });
 }
 
 function cancelDrag() {
@@ -606,7 +614,7 @@ els.queueList.addEventListener('keydown', (e) => {
   e.preventDefault();
   const id = grip.closest('[data-id]').dataset.id;
   const index = S.queueOf(state).findIndex((i) => i.id === id);
-  commit(S.moveItem(state, id, index + step));
+  commit(S.moveItem(state, id, index + step), { label: `Moved ${nameOf(id)}` });
   queueRowEl(id)?.querySelector('.grip')?.focus();
 });
 
@@ -766,7 +774,7 @@ function openNameDialog(id = null) {
 function addFromDialog(name) {
   const res = S.addItem(state, name);
   if (res.error) return setNameMessage(res.error);
-  commit(res.state, { flashId: res.item.id });
+  commit(res.state, { label: `Added ${res.item.name}`, flashId: res.item.id });
   setNameMessage(`Added ${res.item.name}.`, false);
   renderSuggestions();
   return true;
@@ -777,7 +785,7 @@ els.nameForm.addEventListener('submit', (e) => {
   if (renameId) {
     const res = S.renameItem(state, renameId, els.nameInput.value);
     if (res.error) return setNameMessage(res.error);
-    commit(res.state);
+    commit(res.state, { label: `Renamed ${nameOf(renameId)} to ${S.getItem(res.state, renameId).name}` });
     els.nameDialog.close();
     return;
   }
@@ -801,38 +809,81 @@ let toastTimer = 0;
 function hideToast() {
   clearTimeout(toastTimer);
   els.toast.hidden = true;
-  undoStack = [];
 }
 
-function openToast({ text, more = '', undo = false, ms, animate = true }) {
-  els.toastText.textContent = text;
-  els.toastMore.textContent = more;
-  els.toastMore.hidden = !more;
-  els.toastUndo.hidden = !undo;
-  els.toast.hidden = false;
-  if (animate) {
-    els.toast.style.animation = 'none';
-    void els.toast.offsetHeight; // restart the slide-in animation
-    els.toast.style.animation = '';
-  }
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, ms);
-}
-
-/** A plain message. It takes the place of any undo on offer. */
 function showToast(text) {
-  undoStack = [];
-  openToast({ text, ms: 3500 });
+  els.toastText.textContent = text;
+  els.toast.hidden = false;
+  els.toast.style.animation = 'none';
+  void els.toast.offsetHeight; // restart the slide-in animation
+  els.toast.style.animation = '';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 3500);
 }
 
-/** Offer to undo the newest change, saying how many more wait behind it. */
-function showUndoToast({ animate = true } = {}) {
-  const { message } = undoStack.at(-1);
-  const more = undoStack.length - 1;
-  openToast({ text: message, more: more ? `+${more} more` : '', undo: true, ms: UNDO_MS, animate });
+// ---------------------------------------------------------------- history
+
+// The change picked in the history sheet: it and every later one would be undone.
+let historyPick = null;
+
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
-els.toastUndo.addEventListener('click', undoLast);
+function renderHistory() {
+  const now = Date.now();
+  els.historyEmpty.hidden = changes.length > 0;
+  els.historyList.replaceChildren(
+    ...changes.map((c, i) => {
+      const undone = historyPick != null && i >= historyPick;
+      return h('li', {},
+        h('button', {
+          type: 'button',
+          class: `history-row${undone ? ' is-undone' : ''}${i === historyPick ? ' is-picked' : ''}`,
+          'data-index': String(i),
+          'aria-pressed': String(i === historyPick),
+        },
+        h('span', { class: 'history-label' }, c.label),
+        h('span', { class: 'history-when' }, H.formatWhen(c.at, now))),
+      );
+    }).reverse(),
+  );
+  const n = historyPick == null ? 0 : changes.length - historyPick;
+  els.historyGo.hidden = !n;
+  els.historyGo.textContent = `Undo ${plural(n, 'change')}`;
+  els.historyHint.textContent = n
+    ? `Back to how things were before “${changes[historyPick].label}”.`
+    : changes.length
+      ? 'Pick a change to undo it, along with everything after it.'
+      : '';
+}
+
+els.historyBtn.addEventListener('click', () => {
+  historyPick = null;
+  renderHistory();
+  openDialog(els.historySheet);
+  els.historyList.scrollTop = 0;
+});
+
+els.historyList.addEventListener('click', (e) => {
+  const row = e.target.closest('[data-index]');
+  if (!row) return;
+  const i = Number(row.dataset.index);
+  historyPick = historyPick === i ? null : i;
+  renderHistory();
+});
+
+els.historyGo.addEventListener('click', () => {
+  const res = historyPick == null ? null : H.goBack(changes, historyPick, state);
+  els.historySheet.close();
+  if (!res) return;
+  state = res.state;
+  changes = res.history;
+  saveState();
+  saveHistory();
+  render();
+  showToast(changes.at(-1).label);
+});
 
 // ---------------------------------------------------------------- menu: backup
 
@@ -878,7 +929,7 @@ els.importInput.addEventListener('change', async () => {
     const next = S.normalizeState(JSON.parse(await file.text()));
     els.menuSheet.close();
     const n = next.items.length;
-    commit(next, { message: `Backup restored: ${n} muscle${n === 1 ? '' : 's'}` });
+    commit(next, { toast: true, label: `Backup restored: ${n} muscle${n === 1 ? '' : 's'}` });
   } catch (err) {
     setMenuStatus(err instanceof SyntaxError ? 'That file is not a valid backup.' : err.message);
   }
@@ -1001,6 +1052,11 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') render();
 });
 window.addEventListener('storage', (e) => {
+  if (e.key === HISTORY_KEY) {
+    changes = loadHistory();
+    if (els.historySheet.open) { historyPick = null; renderHistory(); }
+    return;
+  }
   if (e.key !== STATE_KEY) return;
   state = loadState();
   render();

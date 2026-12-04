@@ -15,6 +15,7 @@ const ASSETS = [
   './css/app.css',
   './js/app.js',
   './js/store.js',
+  './js/history.js',
   './js/version.js',
   './icons/icon.svg',
   './icons/icon-192.png',

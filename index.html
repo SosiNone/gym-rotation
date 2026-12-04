@@ -20,6 +20,9 @@
 <body>
   <header class="topbar">
     <h1>Rotation</h1>
+    <button id="historyBtn" class="icon-btn" type="button" aria-label="History">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/></svg>
+    </button>
     <button id="menuBtn" class="icon-btn" type="button" aria-label="Menu">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
     </button>
@@ -72,8 +75,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>
     <span id="toastText"></span>
-    <span id="toastMore" hidden></span>
-    <button id="toastUndo" type="button">Undo</button>
   </div>
 
   <!-- Add / rename -->
@@ -107,6 +108,20 @@
       <button class="btn btn-block" type="button" data-act="rename">Rename</button>
       <button class="btn btn-block btn-danger" type="button" data-act="delete">Delete</button>
       <button class="btn btn-ghost btn-block" type="button" data-close>Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- History: undo recent changes -->
+  <dialog id="historySheet" class="sheet">
+    <div class="sheet-head">
+      <h3>History</h3>
+      <p id="historyHint" class="hint"></p>
+    </div>
+    <ol id="historyList" class="history-list"></ol>
+    <p id="historyEmpty" class="hint center history-empty">Nothing to undo yet.</p>
+    <div class="sheet-actions">
+      <button id="historyGo" class="btn btn-accent btn-block" type="button" hidden>Undo</button>
+      <button class="btn btn-ghost btn-block" type="button" data-close>Close</button>
     </div>
   </dialog>
 

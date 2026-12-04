@@ -76,7 +76,7 @@ h1, h2, h3, p { margin: 0; }
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
-.topbar h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+.topbar h1 { margin-right: auto; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
 
 .icon-btn {
   display: grid;
@@ -410,20 +410,6 @@ main {
   animation: toast-in 0.2s ease;
 }
 #toastText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#toastMore { flex: none; opacity: 0.65; font-size: 13px; white-space: nowrap; }
-#toastUndo {
-  flex: none;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font-weight: 750;
-  text-transform: uppercase;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-}
-#toastUndo:active { background: color-mix(in srgb, var(--bg) 15%, transparent); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
 
 /* ---------- sheets (dialogs) ---------- */
@@ -457,6 +443,37 @@ dialog.sheet-top[open] { animation: sheet-down 0.22s ease; }
 .sheet-head { padding: 0 4px 16px; display: grid; gap: 4px; }
 .sheet-head h3 { overflow-wrap: anywhere; }
 .sheet-actions { display: grid; gap: 8px; }
+
+/* History: newest first; picking a change marks it and everything newer as undone. */
+.history-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.history-list:empty { display: none; }
+.history-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  text-align: left;
+}
+.history-label { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.history-when { flex: none; color: var(--muted); font-size: 13px; }
+.history-row.is-undone { border-color: var(--hold-edge); background: var(--hold); }
+.history-row.is-undone .history-label { text-decoration: line-through; text-decoration-color: var(--muted); }
+.history-row.is-picked { border-color: var(--accent); }
+.history-empty { padding: 8px 0 16px; }
 
 .field { display: flex; gap: 8px; margin-top: 14px; }
 .field input {
