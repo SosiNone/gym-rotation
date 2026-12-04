@@ -99,7 +99,6 @@ function commit(next, { label, toast = false, flashId, enterId } = {}) {
 
 // ---------------------------------------------------------------- rendering
 
-const ICON_MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
 
@@ -114,15 +113,6 @@ function icon(markup) {
   const t = document.createElement('template');
   t.innerHTML = markup;
   return t.content.firstElementChild;
-}
-
-/** The ⋯ button: opens the same sheet as tapping the row, but can be seen. */
-function moreButton(item) {
-  return h(
-    'button',
-    { class: 'icon-btn more-btn', type: 'button', 'data-action': 'open', 'aria-label': `Edit or delete ${item.name}` },
-    icon(ICON_MORE),
-  );
 }
 
 /** The grip: drag it to move the block, or use the arrow keys on it. */
@@ -169,7 +159,6 @@ function queueRow(item, index, count, now) {
       h('span', { class: 'pos' }, String(index + 1)),
       h('span', { class: 'row-text' }, h('span', { class: 'name' }, item.name), meta),
     ),
-    moreButton(item),
   );
   if (count > 1) li.append(gripButton(item, index, count)); // nothing to rearrange with one block
   return li;
@@ -184,7 +173,6 @@ function vaultRow(item, now) {
       { class: 'row-main', type: 'button', 'data-action': 'open' },
       h('span', { class: 'row-text' }, h('span', { class: 'name' }, item.name), h('span', { class: 'meta' }, doneMeta(item, now))),
     ),
-    moreButton(item),
     h('button', { class: 'pill-btn', type: 'button', 'data-action': 'unvault' }, 'Unvault'),
   );
 }
@@ -320,7 +308,7 @@ function doDelete(id) {
   commit(S.deleteItem(state, id), { toast: true, label: `${name} deleted` });
 }
 
-// A tap on a block or its ⋯ opens the options. Keyboard and screen-reader users,
+// A tap on a block opens its options. Keyboard and screen-reader users,
 // who can't hold, mark a muscle done from there.
 els.queueList.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action="open"]');
@@ -440,7 +428,7 @@ function popHold() {
 els.queueList.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary || e.button !== 0) return;
   const li = e.target.closest('.row');
-  // The row itself; not ⋯, which only opens the options.
+  // The row itself; not the grip.
   if (!li || !e.target.closest('.row-main')) return;
   if (hold) {
     if (hold.li === li && hold.dir < 0) {

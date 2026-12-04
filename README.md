@@ -12,8 +12,8 @@ the phone.
 - **Hold a block** until it pops to mark that muscle done and move it to the
   top. Let go early to cancel. You can work off any block, not only the one
   marked *Up next*.
-- **⋯** on a block (or a tap on the block itself) opens its options: mark it
-  done, vault it, rename it or delete it.
+- **Tap a block** to open its options: mark it done, vault it, rename it or
+  delete it.
 - **Drag the grip** (the six dots at the right of a block) to move it up or
   down the queue. With a keyboard, focus the grip and use the arrow keys.
 - **Vault** takes a muscle out of the queue without deleting it. **Unvault**

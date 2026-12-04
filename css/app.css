@@ -160,6 +160,7 @@ main {
   background: transparent;
   text-align: left;
 }
+.row-main:last-child { padding-right: 16px; } /* a lone block has no grip after it */
 .row-main:active { background: var(--surface-2); }
 .pos {
   flex: none;
@@ -179,11 +180,6 @@ main {
   text-overflow: ellipsis;
 }
 .meta { font-size: 13px; color: var(--muted); }
-
-/* ⋯ on each row: opens edit / delete */
-.more-btn { flex: none; width: 40px; margin-right: 2px; border-radius: 12px; }
-.more-btn:last-child { margin-right: 8px; }
-.more-btn svg { width: 20px; height: 20px; }
 
 /* grip on each queue block: drag it to move the block */
 .grip {
@@ -373,7 +369,7 @@ main {
   color: var(--accent-ink);
   box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.fx .row.ghost :is(.pos, .meta, .meta b, .more-btn, .grip) { color: var(--accent-ink); }
+.fx .row.ghost :is(.pos, .meta, .meta b, .grip) { color: var(--accent-ink); }
 
 .shock {
   width: 240px;
