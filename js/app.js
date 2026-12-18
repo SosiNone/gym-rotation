@@ -99,6 +99,7 @@ function commit(next, { label, toast = false, flashId, enterId } = {}) {
 
 // ---------------------------------------------------------------- rendering
 
+const ICON_MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function h(tag, attrs = {}, ...children) {
@@ -129,20 +130,32 @@ function rowClass(base, item, now) {
   return S.isDoneToday(item, now) ? `${base} done-today` : base;
 }
 
-function queueRow(item, index, now) {
+/** The ⋯ button: opens the muscle's options, now that a tap on the block picks it. */
+function moreButton(item) {
+  return h(
+    'button',
+    { class: 'icon-btn more-btn', type: 'button', 'data-action': 'open', 'aria-label': `Options for ${item.name}` },
+    icon(ICON_MORE),
+  );
+}
+
+function queueRow(item, index, now, picked) {
   const isNext = index === 0;
   const meta = isNext
     ? h('span', { class: 'meta' }, h('b', {}, 'Up next'), ' · ', doneMeta(item, now))
     : h('span', { class: 'meta' }, doneMeta(item, now));
+  let cls = rowClass(isNext ? 'row is-next' : 'row', item, now);
+  if (picked) cls += ' picked';
   return h(
     'li',
-    { class: rowClass(isNext ? 'row is-next' : 'row', item, now), 'data-id': item.id },
+    { class: cls, 'data-id': item.id },
     h(
       'button',
-      { class: 'row-main', type: 'button', 'data-action': 'open' },
+      { class: 'row-main', type: 'button', 'data-action': 'pick', 'aria-pressed': String(picked) },
       h('span', { class: 'pos' }, String(index + 1)),
       h('span', { class: 'row-text' }, h('span', { class: 'name' }, item.name), meta),
     ),
+    moreButton(item),
   );
 }
 
@@ -176,8 +189,9 @@ function render({ flashId, enterId } = {}) {
   const now = Date.now();
   const queue = S.queueOf(state);
   const vault = S.vaultOf(state);
+  const picks = currentPicks(now);
 
-  els.queueList.replaceChildren(...queue.map((item, i) => queueRow(item, i, now)));
+  els.queueList.replaceChildren(...queue.map((item, i) => queueRow(item, i, now, picks.has(item.id))));
   els.queueCount.textContent = queue.length ? String(queue.length) : '';
 
   els.emptyQueue.hidden = queue.length > 0;
@@ -199,6 +213,7 @@ function render({ flashId, enterId } = {}) {
   if (flashId) {
     els.queueList.querySelector(`[data-id="${CSS.escape(flashId)}"]`)?.classList.add('flash');
   }
+  scheduleMidnight();
 }
 
 /**
@@ -260,6 +275,61 @@ function scrollToFloor() {
   if (below > 0) window.scrollBy(0, below);
 }
 
+// ---------------------------------------------------------------- picks for today
+//
+// Tap a queue block to pick it for today's workout, tap again to drop it. Only a visual
+// note: it is kept with the screen settings, not in the history or backups, and lapses
+// when the muscle is done or the day changes.
+
+/** Today's picks, dropping stale ones from storage as a side effect. */
+function currentPicks(now = Date.now()) {
+  const picks = S.todaysPicks(ui.picks, state, now);
+  if (ui.picks && picks.size !== ui.picks.ids?.length) savePicks(picks, now);
+  return picks;
+}
+
+function savePicks(picks, now = Date.now()) {
+  if (picks.size) ui.picks = { at: now, ids: [...picks] };
+  else delete ui.picks;
+  saveUi();
+}
+
+function togglePick(id) {
+  const li = queueRowEl(id);
+  if (!li) return;
+  const picks = currentPicks();
+  const on = !picks.has(id);
+  if (on) picks.add(id);
+  else picks.delete(id);
+  savePicks(picks);
+  // Changed in place: a full redraw would replay the tower's animations.
+  li.classList.toggle('picked', on);
+  li.querySelector('.row-main').setAttribute('aria-pressed', String(on));
+  if (!reduceMotion.matches) {
+    li.querySelector('.pos').animate(
+      on
+        ? [{ transform: 'scale(0.4)' }, { transform: 'scale(1.18)', offset: 0.6 }, { transform: 'none' }]
+        : [{ transform: 'scale(0.85)' }, { transform: 'none' }],
+      { duration: on ? 260 : 160, easing: 'ease-out' },
+    );
+  }
+  navigator.vibrate?.(on ? 10 : 6);
+}
+
+function dropPick(id) {
+  const picks = currentPicks();
+  if (picks.delete(id)) savePicks(picks);
+}
+
+// Redraw just after midnight, so yesterday's picks and "Done today" clear while the app is open.
+let midnightTimer = 0;
+function scheduleMidnight() {
+  clearTimeout(midnightTimer);
+  const next = new Date();
+  next.setHours(24, 0, 1, 0);
+  midnightTimer = setTimeout(() => render(), Math.min(next - Date.now(), 2 ** 31 - 1));
+}
+
 // ---------------------------------------------------------------- actions
 
 function nameOf(id) {
@@ -270,6 +340,7 @@ function nameOf(id) {
 function doDone(id, at) {
   const name = nameOf(id);
   burst(queueRowEl(id), at);
+  dropPick(id);
   commit(S.completeItem(state, id), { toast: true, label: `${name} done`, flashId: id, enterId: id });
   navigator.vibrate?.(30);
 }
@@ -289,11 +360,14 @@ function doDelete(id) {
   commit(S.deleteItem(state, id), { toast: true, label: `${name} deleted` });
 }
 
-// A tap on a block opens its options. Keyboard and screen-reader users,
-// who can't hold, mark a muscle done from there.
+// A tap on a block picks it for today; its ⋯ opens its options. Keyboard and
+// screen-reader users, who can't hold, mark a muscle done from there.
 els.queueList.addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-action="open"]');
-  if (btn) openItemSheet(btn.closest('[data-id]').dataset.id);
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const id = btn.closest('[data-id]').dataset.id;
+  if (btn.dataset.action === 'pick') togglePick(id);
+  else openItemSheet(id);
 });
 
 els.vaultList.addEventListener('click', (e) => {
@@ -476,6 +550,7 @@ function burst(li, origin) {
 
   const ghost = li.cloneNode(true);
   ghost.classList.add('ghost');
+  ghost.classList.remove('picked'); // pops in the done colour
   ghost.removeAttribute('data-id');
   ghost.style.height = `${r.height}px`;
   // Wrapped in a copy of the list, so the copy is styled exactly like the block it replaces.
@@ -940,6 +1015,11 @@ window.addEventListener('storage', (e) => {
   if (e.key === HISTORY_KEY) {
     changes = loadHistory();
     if (els.historySheet.open) { historyPick = null; renderHistory(); }
+    return;
+  }
+  if (e.key === UI_KEY) {
+    try { ui.picks = JSON.parse(e.newValue)?.picks; } catch { /* keep ours */ }
+    render();
     return;
   }
   if (e.key !== STATE_KEY) return;

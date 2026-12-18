@@ -171,3 +171,17 @@ test('setDoneDay never lands in the future and ignores items never done', () => 
   assert.equal(S.setDoneDay(s, idOf(s, 'Chest'), 2, now), s); // already that day
   assert.equal(S.setDoneDay(s, idOf(s, 'Chest'), -1, now), s);
 });
+
+test('picks for today lapse on a new day and skip gone or vaulted muscles', () => {
+  const s = setup('Chest', 'Back', 'Legs');
+  const [chest, back, legs] = ['Chest', 'Back', 'Legs'].map((name) => idOf(s, name));
+  const noon = new Date(2026, 11, 18, 12).getTime();
+  const picks = { at: noon, ids: [chest, back, legs, 'gone'] };
+  const later = new Date(2026, 11, 18, 23, 59).getTime();
+  assert.deepEqual([...S.todaysPicks(picks, s, later)], [chest, back, legs]);
+  assert.deepEqual([...S.todaysPicks(picks, S.vaultItem(s, back), later)], [chest, legs]);
+  const tomorrow = new Date(2026, 11, 19, 0, 1).getTime();
+  assert.equal(S.todaysPicks(picks, s, tomorrow).size, 0);
+  assert.equal(S.todaysPicks(null, s, later).size, 0);
+  assert.equal(S.todaysPicks({ at: 'x', ids: [chest] }, s, later).size, 0);
+});

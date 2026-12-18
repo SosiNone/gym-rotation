@@ -15,6 +15,10 @@
   --hold: color-mix(in srgb, var(--accent) 20%, transparent);
   --hold-edge: color-mix(in srgb, var(--accent) 45%, transparent);
   --spark: #efffc4;
+  /* picked for today: violet, the opposite of the lime that means done */
+  --pick: #a898ff;
+  --pick-ink: #16102f;
+  --pick-text: #b9adff;
   --shadow: 0 10px 30px rgb(0 0 0 / 0.45);
   --radius: 16px;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -39,6 +43,9 @@
     --hold: color-mix(in srgb, var(--accent) 40%, transparent);
     --hold-edge: color-mix(in srgb, var(--accent) 85%, transparent);
     --spark: #7cb518;
+    --pick: #6a4ee6;
+    --pick-ink: #ffffff;
+    --pick-text: #5a3fd6;
     --shadow: 0 10px 30px rgb(0 0 0 / 0.15);
   }
 }
@@ -160,7 +167,7 @@ main {
   background: transparent;
   text-align: left;
 }
-.row-main:last-child { padding-right: 16px; } /* nothing after it, in the queue */
+.row-main:last-child { padding-right: 16px; } /* nothing after it */
 .row-main:active { background: var(--surface-2); }
 .pos {
   flex: none;
@@ -204,6 +211,29 @@ main {
   font-weight: 600;
 }
 .done-mark svg { flex: none; width: 14px; height: 14px; }
+
+/* picked for today: a violet block with its number in a violet badge */
+.row.picked,
+.tower .row.picked,
+.tower .row.is-next.picked {
+  border-color: var(--pick);
+  background: color-mix(in srgb, var(--pick) 16%, var(--surface));
+}
+.tower .row.picked { box-shadow: inset 0 -3px 0 var(--block-shade), 0 0 0 1px var(--pick); }
+.tower .row.is-next.picked { box-shadow: inset 0 -4px 0 var(--block-shade), 0 0 0 1px var(--pick), 0 8px 14px -10px rgb(0 0 0 / 0.7); }
+.row.picked .pos,
+.row.is-next.picked .pos {
+  border-radius: 50%;
+  background: var(--pick);
+  box-shadow: 0 0 0 4px var(--pick); /* a bigger badge without moving the name */
+  color: var(--pick-ink);
+  line-height: 22px;
+}
+.row.picked .more-btn { color: var(--pick-text); }
+
+/* ⋯ on each queue block: opens its options */
+.more-btn { flex: none; width: 44px; height: 44px; margin-right: 6px; }
+.more-btn svg { width: 20px; height: 20px; }
 
 /* hold to complete: a circle fills the row from the finger */
 .hold-fill {
@@ -349,7 +379,7 @@ main {
   color: var(--accent-ink);
   box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.fx .row.ghost :is(.pos, .meta, .meta b) { color: var(--accent-ink); }
+.fx .row.ghost :is(.pos, .meta, .meta b, .more-btn) { color: var(--accent-ink); }
 
 .shock {
   width: 240px;

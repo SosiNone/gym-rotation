@@ -12,16 +12,19 @@ the phone.
 - **Hold a block** until it pops to mark that muscle done and move it to the
   top. Let go early to cancel. You can work off any block, not only the one
   marked *Up next*.
-- **Tap a block** to open its options: mark it done, vault it, rename it or
-  delete it.
-- **Marked it a day late?** Tap the block, choose *Change the day it was done*
+- **Tap a block** to pick it for today: it turns violet. Tap it again to
+  drop it. Picks are only a reminder for you; they clear when you mark the
+  muscle done and when a new day starts.
+- **⋯ on a block** opens its options: mark it done, vault it, rename it or
+  delete it. In the vault, tap the block itself.
+- **Marked it a day late?** Tap the block’s ⋯, choose *Change the day it was done*
   and pick *Yesterday* (or another day in the last week). Its place in the
   queue stays the same.
 - **Vault** takes a muscle out of the queue without deleting it. **Unvault**
   puts it back, at the back of the queue.
 - **History** (the clock at the top) lists recent changes. Pick one to undo
   it and everything after it.
-- **⋯ menu**: back up your data, restore a backup, check for updates.
+- **⋯ menu** (top right): back up your data, restore a backup, check for updates.
 
 ## Install on your phone
 

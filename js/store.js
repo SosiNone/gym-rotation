@@ -144,6 +144,17 @@ export function isDoneToday(item, now = Date.now()) {
   return item?.lastDone != null && daysBetween(item.lastDone, now) <= 0;
 }
 
+/**
+ * Muscles picked for today, a visual note only. Stored as { at, ids }: the picks lapse when the
+ * day changes, and ids of muscles that are gone or vaulted are dropped. Returns a Set of ids.
+ */
+export function todaysPicks(picks, state, now = Date.now()) {
+  if (!picks || !Number.isFinite(picks.at) || !Array.isArray(picks.ids)) return new Set();
+  if (daysBetween(picks.at, now) !== 0) return new Set();
+  const inQueue = new Set(queueOf(state).map((i) => i.id));
+  return new Set(picks.ids.filter((id) => inQueue.has(id)));
+}
+
 export function formatAgo(ts, now = Date.now()) {
   if (ts == null) return 'Not done yet';
   const d = daysBetween(ts, now);
