@@ -6,12 +6,12 @@ the phone.
 
 ## Using it
 
-- The queue is a tower. The muscle *Up next* stands on the floor at the
+- The queue is a tower. The muscle up next stands on the floor at the
   bottom; the back of the queue is at the top.
 - **+** adds a muscle. New muscles go on top of the tower (the back of the queue).
 - **Hold a block** until it pops to mark that muscle done and move it to the
   top. Let go early to cancel. You can work off any block, not only the one
-  marked *Up next*.
+  at the bottom.
 - **Tap a block** to pick it for today: it turns violet. Tap it again to
   drop it. Picks are only a reminder for you; they clear when you mark the
   muscle done and when a new day starts.

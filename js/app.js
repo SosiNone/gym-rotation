@@ -140,11 +140,8 @@ function moreButton(item) {
 }
 
 function queueRow(item, index, now, picked) {
-  const isNext = index === 0;
-  const meta = isNext
-    ? h('span', { class: 'meta' }, h('b', {}, 'Up next'), ' · ', doneMeta(item, now))
-    : h('span', { class: 'meta' }, doneMeta(item, now));
-  let cls = rowClass(isNext ? 'row is-next' : 'row', item, now);
+  const meta = h('span', { class: 'meta' }, doneMeta(item, now));
+  let cls = rowClass('row', item, now);
   if (picked) cls += ' picked';
   return h(
     'li',

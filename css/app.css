@@ -188,13 +188,6 @@ main {
 }
 .meta { font-size: 13px; color: var(--muted); }
 
-/* first item in the queue */
-.row.is-next { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
-.row.is-next .row-main { padding-top: 20px; padding-bottom: 20px; }
-.row.is-next .name { font-size: 22px; font-weight: 750; }
-.row.is-next .pos { color: var(--accent-text); }
-.row.is-next .meta b { color: var(--accent-text); font-weight: 700; }
-
 /* worked off today: a tinted block, with a check by "Done today" */
 .row.done-today,
 .tower .row.done-today {
@@ -214,15 +207,12 @@ main {
 
 /* picked for today: a violet block with its number in a violet badge */
 .row.picked,
-.tower .row.picked,
-.tower .row.is-next.picked {
+.tower .row.picked {
   border-color: var(--pick);
   background: color-mix(in srgb, var(--pick) 16%, var(--surface));
 }
 .tower .row.picked { box-shadow: inset 0 -3px 0 var(--block-shade), 0 0 0 1px var(--pick); }
-.tower .row.is-next.picked { box-shadow: inset 0 -4px 0 var(--block-shade), 0 0 0 1px var(--pick), 0 8px 14px -10px rgb(0 0 0 / 0.7); }
-.row.picked .pos,
-.row.is-next.picked .pos {
+.row.picked .pos {
   border-radius: 50%;
   background: var(--pick);
   box-shadow: 0 0 0 4px var(--pick); /* a bigger badge without moving the name */
@@ -272,14 +262,6 @@ main {
   box-shadow: inset 0 -3px 0 var(--block-shade); /* a little weight at the bottom of each block */
 }
 .tower .row-main { padding-top: 10px; padding-bottom: 10px; }
-
-/* The block on the floor: the muscle up next. */
-.tower .row.is-next {
-  border-radius: 12px 12px 4px 4px;
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  box-shadow: inset 0 -4px 0 var(--block-shade), 0 8px 14px -10px rgb(0 0 0 / 0.7);
-}
-.tower .row.is-next .row-main { padding-top: 20px; padding-bottom: 20px; }
 
 .floor {
   flex: none;
