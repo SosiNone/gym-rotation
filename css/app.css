@@ -484,6 +484,11 @@ dialog.sheet-top[open] { animation: sheet-down 0.22s ease; }
 }
 .chip:active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
+.day-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.day-list .btn { flex-direction: column; gap: 1px; min-height: 56px; border: 1px solid transparent; }
+.day-list .btn small { color: var(--muted); font-size: 12px; font-weight: 500; }
+.day-list .btn[aria-pressed="true"] { border-color: var(--accent); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

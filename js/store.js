@@ -74,6 +74,23 @@ export function completeItem(state, id, now = Date.now()) {
   return update(state, id, (i) => ({ lastDone: now, timesDone: i.timesDone + 1 }), { toBack: true });
 }
 
+/**
+ * Move the day the item was last done to `daysAgo` days before now (0 = today), for when it
+ * was marked done a day late. Keeps the time of day, but never ends up in the future. Queue
+ * order and the done count stay as they are.
+ */
+export function setDoneDay(state, id, daysAgo, now = Date.now()) {
+  const item = getItem(state, id);
+  if (!item || item.lastDone == null || !Number.isInteger(daysAgo) || daysAgo < 0) return state;
+  const day = new Date(now);
+  day.setDate(day.getDate() - daysAgo);
+  const d = new Date(item.lastDone);
+  d.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
+  const lastDone = Math.min(d.getTime(), now);
+  if (lastDone === item.lastDone) return state;
+  return update(state, id, () => ({ lastDone }));
+}
+
 /** Take an item out of the queue without deleting it. */
 export function vaultItem(state, id) {
   const item = getItem(state, id);

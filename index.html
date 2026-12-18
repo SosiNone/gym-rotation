@@ -103,10 +103,23 @@
     </div>
     <div class="sheet-actions">
       <button class="btn btn-accent btn-block" type="button" data-act="done">Done – send to back</button>
+      <button class="btn btn-block" type="button" data-act="day">Change the day it was done</button>
       <button class="btn btn-block" type="button" data-act="unvault">Unvault – add to queue</button>
       <button class="btn btn-block" type="button" data-act="vault">Vault – take out of queue</button>
       <button class="btn btn-block" type="button" data-act="rename">Rename</button>
       <button class="btn btn-block btn-danger" type="button" data-act="delete">Delete</button>
+      <button class="btn btn-ghost btn-block" type="button" data-close>Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- Pick the day an item was done, for when it was marked late -->
+  <dialog id="daySheet" class="sheet">
+    <div class="sheet-head">
+      <h3 id="dayTitle"></h3>
+      <p class="hint">Marked it late? Pick the day you actually did it.</p>
+    </div>
+    <div class="sheet-actions">
+      <div id="dayList" class="day-list"></div>
       <button class="btn btn-ghost btn-block" type="button" data-close>Cancel</button>
     </div>
   </dialog>

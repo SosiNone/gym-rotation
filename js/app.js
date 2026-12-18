@@ -13,7 +13,7 @@ const els = Object.fromEntries(
     'addBtn', 'menuBtn', 'historyBtn', 'toast', 'toastText', 'fx',
     'historySheet', 'historyList', 'historyEmpty', 'historyHint', 'historyGo',
     'nameDialog', 'nameForm', 'nameTitle', 'nameInput', 'nameSubmit', 'nameError', 'suggestBox', 'suggestions',
-    'itemSheet', 'itemTitle', 'itemMeta',
+    'itemSheet', 'itemTitle', 'itemMeta', 'daySheet', 'dayTitle', 'dayList',
     'menuSheet', 'exportBtn', 'importBtn', 'importInput', 'checkUpdateBtn', 'menuStatus', 'versionText',
     'updateBanner', 'updateBtn', 'installBanner', 'installText', 'installBtn', 'installDismiss',
   ].map((id) => [id, $(id)]),
@@ -553,7 +553,9 @@ function openItemSheet(id) {
     : item.vaulted ? 'In the vault · not done yet' : 'Not done yet';
   for (const b of els.itemSheet.querySelectorAll('[data-act]')) {
     const act = b.dataset.act;
-    b.hidden = item.vaulted ? act === 'done' || act === 'vault' : act === 'unvault';
+    b.hidden = act === 'day'
+      ? item.lastDone == null
+      : item.vaulted ? act === 'done' || act === 'vault' : act === 'unvault';
   }
   openDialog(els.itemSheet);
 }
@@ -569,7 +571,60 @@ els.itemSheet.addEventListener('click', (e) => {
     case 'unvault': return doUnvault(id);
     case 'delete': return doDelete(id);
     case 'rename': return openNameDialog(id);
+    case 'day': return openDaySheet(id);
   }
+});
+
+// Day sheet: move the day a muscle was done, for when it was marked late ------------
+
+const DAY_CHOICES = 6; // today and the five days before it
+
+let dayItemId = null;
+
+function dayLabel(daysAgo, now) {
+  if (daysAgo === 0) return 'Today';
+  if (daysAgo === 1) return 'Yesterday';
+  const d = new Date(now);
+  d.setDate(d.getDate() - daysAgo);
+  return d.toLocaleDateString(undefined, { weekday: 'long' });
+}
+
+function dayDate(daysAgo, now) {
+  const d = new Date(now);
+  d.setDate(d.getDate() - daysAgo);
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+function openDaySheet(id) {
+  const item = S.getItem(state, id);
+  if (!item || item.lastDone == null) return;
+  dayItemId = id;
+  const now = Date.now();
+  const current = S.daysBetween(item.lastDone, now);
+  els.dayTitle.textContent = `When did you do ${item.name}?`;
+  els.dayList.replaceChildren(
+    ...Array.from({ length: DAY_CHOICES }, (_, n) => h(
+      'button',
+      { class: 'btn', type: 'button', 'data-days': String(n), 'aria-pressed': String(n === current) },
+      dayLabel(n, now),
+      h('small', {}, dayDate(n, now)),
+    )),
+  );
+  openDialog(els.daySheet);
+}
+
+els.dayList.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-days]');
+  if (!b) return;
+  els.daySheet.close();
+  const n = Number(b.dataset.days);
+  const name = nameOf(dayItemId);
+  const now = Date.now();
+  commit(S.setDoneDay(state, dayItemId, n, now), {
+    toast: true,
+    label: `${name} moved to ${n < 2 ? dayLabel(n, now).toLowerCase() : dayLabel(n, now)}`,
+    flashId: dayItemId,
+  });
 });
 
 // Add / rename --------------------------------------------------------------

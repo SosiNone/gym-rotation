@@ -147,3 +147,27 @@ test('normalizeState rejects junk and repairs broken items', () => {
   assert.equal(fixed.items[1].vaulted, false);
   assert.notEqual(fixed.items[1].id, 'a');
 });
+
+test('setDoneDay moves the last-done day back, keeping the time of day', () => {
+  const now = new Date(2026, 11, 18, 9, 0).getTime();
+  let s = setup('Chest', 'Back');
+  s = S.completeItem(s, idOf(s, 'Chest'), new Date(2026, 11, 18, 8, 30).getTime());
+  const before = S.getItem(s, idOf(s, 'Chest'));
+  const moved = S.setDoneDay(s, idOf(s, 'Chest'), 1, now);
+  const chest = S.getItem(moved, idOf(s, 'Chest'));
+  assert.equal(chest.lastDone, new Date(2026, 11, 17, 8, 30).getTime());
+  assert.equal(chest.timesDone, before.timesDone);
+  assert.deepEqual(names(S.queueOf(moved)), names(S.queueOf(s)));
+  assert.equal(S.formatAgo(chest.lastDone, now), 'Yesterday');
+});
+
+test('setDoneDay never lands in the future and ignores items never done', () => {
+  const now = new Date(2026, 11, 18, 9, 0).getTime();
+  let s = setup('Chest', 'Back');
+  s = S.completeItem(s, idOf(s, 'Chest'), new Date(2026, 11, 16, 20, 0).getTime());
+  const today = S.setDoneDay(s, idOf(s, 'Chest'), 0, now);
+  assert.equal(S.getItem(today, idOf(s, 'Chest')).lastDone, now);
+  assert.equal(S.setDoneDay(s, idOf(s, 'Back'), 1, now), s);
+  assert.equal(S.setDoneDay(s, idOf(s, 'Chest'), 2, now), s); // already that day
+  assert.equal(S.setDoneDay(s, idOf(s, 'Chest'), -1, now), s);
+});

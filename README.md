@@ -14,6 +14,9 @@ the phone.
   marked *Up next*.
 - **Tap a block** to open its options: mark it done, vault it, rename it or
   delete it.
+- **Marked it a day late?** Tap the block, choose *Change the day it was done*
+  and pick *Yesterday* (or another day in the last week). Its place in the
+  queue stays the same.
 - **Vault** takes a muscle out of the queue without deleting it. **Unvault**
   puts it back, at the back of the queue.
 - **History** (the clock at the top) lists recent changes. Pick one to undo
